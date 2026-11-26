@@ -9,7 +9,7 @@ import { printedDefs, renderSnapshot } from "../model/render";
 import { renderUrl } from "./browser";
 import { formatMatches, formatOutline, formatStatus, formatTokens } from "./format";
 import { compare, exportAssets, fontFamilies, screenshot, writeAssets, type Visual } from "./media";
-import { projectHints, scanProject } from "./project";
+import { projectHints, scanProject, withScanNote } from "./project";
 import { parseTarget } from "./target";
 
 export type ComponentsMode = "auto" | "inline" | "names";
@@ -105,12 +105,12 @@ export class Lupa {
     if (!snap.roots.length) throw new Error(`Nothing found for ${r.ids.join(", ")}${snap.missing.length ? " (not in this file, or deleted)" : ""}`);
     const index = await scan;
     const opts = { budget: o.budget ?? 8000, components: o.components ?? "auto", project: index && projectHints(index) };
-    if (!o.assetsDir) return renderSnapshot(snap, opts).text;
+    if (!o.assetsDir) return withScanNote(renderSnapshot(snap, opts).text, index);
     // Only the component definitions the output prints need their graphics written.
     const defs = printedDefs(snap, opts.components);
     const written = await writeAssets(this.bridge, snap, r.file, { dir: o.assetsDir, currentColor: o.currentColor, defs, project: index });
     const text = renderSnapshot(snap, { ...opts, files: { ...written, dir: o.assetsDir } }).text;
-    return written.failures.length ? `${text}\n\n## asset export failures\n${written.failures.join("\n")}` : text;
+    return withScanNote(written.failures.length ? `${text}\n\n## asset export failures\n${written.failures.join("\n")}` : text, index);
   }
 
   async screenshot(o: { target?: string; scale?: number; saveTo?: string; file?: string }): Promise<Visual> {
@@ -122,7 +122,8 @@ export class Lupa {
     const r = await this.resolve(o.target, o.file);
     const dir = o.dir ?? "figma-assets";
     const project = o.as === "auto" || !o.as ? await scanProject(process.cwd(), [dir]).catch(() => undefined) : undefined;
-    return exportAssets(this.bridge, r.ids, r.file, { dir, as: o.as ?? "auto", scale: o.scale, currentColor: o.currentColor, project });
+    const text = await exportAssets(this.bridge, r.ids, r.file, { dir, as: o.as ?? "auto", scale: o.scale, currentColor: o.currentColor, project });
+    return withScanNote(text, project);
   }
 
   async tokens(o: { format?: "list" | "css" | "json"; filter?: string; file?: string }): Promise<string> {

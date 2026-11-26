@@ -1,8 +1,9 @@
+import { execFileSync } from "node:child_process";
 import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { colorRefs, componentRefs, fontRefs, iconFile, parseColor, scanProject, shapeOf, textRefs } from "../src/tools/project";
+import { colorRefs, componentRefs, fontRefs, iconFile, parseColor, scanProject, shapeOf, textRefs, withScanNote } from "../src/tools/project";
 import { toCurrentColor } from "../src/tools/media";
 
 async function project(files: Record<string, string>): Promise<string> {
@@ -81,6 +82,27 @@ describe("project index", () => {
     const figma = chevron("M5 7L10 12L15 7", 20, 'stroke="#727372" stroke-width="1.5" stroke-linecap="square"');
     expect(iconFile(idx, figma)).toBe(path.relative(process.cwd(), path.join(root, "icons/chevron-down.svg")));
     expect(iconFile(idx, chevron("M5 8L10 13L15 8"))).toBeUndefined();
+  });
+
+  it("skips what git ignores, such as generated files sorted before the app's own code", async () => {
+    const root = await project({
+      ".gitignore": "/generated/\n",
+      "generated/admin/app.css": ':root { --font-sans: "Inter var"; --vendor: #117a3b; }',
+      "lib/app.css": ':root { --font-sans: "Brand Sans"; --color-green: #117a3b; }',
+    });
+    execFileSync("git", ["init", "-q"], { cwd: root });
+    const idx = (await scanProject(root))!;
+    expect(colorRefs(idx, "#117a3b")).toEqual(["var(--color-green)"]);
+    expect(fontRefs(idx, "Brand Sans")).toEqual(["var(--font-sans)"]);
+    expect(idx.incomplete).toBeUndefined();
+  });
+
+  it("says when the scan stopped before reading the whole project", async () => {
+    const root = await project({ "a/one.css": ":root { --a: #111111; }", "b/two.css": ":root { --b: #222222; }" });
+    const idx = (await scanProject(root, [], 2))!;
+    expect(colorRefs(idx, "#222222")).toEqual([]);
+    expect(withScanNote("design", idx)).toMatch(/^design\n\n## project scan incomplete\n.*stopped after 2 entries, before .*b: .*may still exist/);
+    expect(withScanNote("design", await scanProject(root))).toBe("design");
   });
 
   it("reads shapes, arcs with packed flags and ignores masks", () => {

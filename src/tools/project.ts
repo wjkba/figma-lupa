@@ -2,9 +2,11 @@
  * What the codebase Lupa runs in already has: colour and font variables, SVG icons and components.
  * `lupa design` points the design at them, so an agent reuses them instead of adding copies.
  */
+import { execFile } from "node:child_process";
 import { readdir, readFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import { promisify } from "node:util";
 import type { ProjectHints } from "../model/render";
 
 export interface ProjectIndex {
@@ -18,6 +20,8 @@ export interface ProjectIndex {
   components: Map<string, string[]>;
   /** Classes that only set text properties (.t-body { font: 400 14px/17px var(--font-text) }). */
   textStyles: TextStyle[];
+  /** Set when the scan stopped before reading the whole project, so a missing match proves nothing. */
+  incomplete?: string;
 }
 
 interface TextStyle {
@@ -38,53 +42,74 @@ const TEXT_PROPS = /^(font(-[\w-]+)?|line-height|letter-spacing|text-transform|t
 
 const SKIP_DIRS = new Set([
   "node_modules", "bower_components", "dist", "build", "out", "coverage", "vendor", "target",
-  "storybook-static", "__pycache__", "venv", "Pods", "DerivedData", "tmp", "temp",
+  "storybook-static", "__pycache__", "venv", "Pods", "DerivedData", "tmp", "temp", "_build", "deps",
 ]);
 const STYLE = /\.(css|scss|sass|less|styl|pcss)$/i;
 const COMPONENT_FILE = /\.(tsx|jsx|vue|svelte|astro)$/i;
 const NOT_COMPONENT = /^(index|page|layout|main|app|route|\+page|\+layout)$|\.(test|spec|stories|story)$/i;
 const MAX_ENTRIES = 30000;
 const MAX_MS = 2000;
+const MAX_STYLES = 600;
+const MAX_SVGS = 3000;
 
 /**
  * Index the project under `root`, leaving out `exclude` (folders Lupa writes to).
- * Undefined for the home folder or the filesystem root, and when nothing usable is found.
+ * In a git work tree it reads the files git doesn't ignore; elsewhere it walks the folders.
+ * Undefined for the home folder or the filesystem root, and when a complete scan finds nothing usable.
  */
-export async function scanProject(root: string, exclude: string[] = []): Promise<ProjectIndex | undefined> {
+export async function scanProject(root: string, exclude: string[] = [], maxEntries = MAX_ENTRIES): Promise<ProjectIndex | undefined> {
   root = path.resolve(root);
   if (root === path.parse(root).root || root === os.homedir()) return undefined;
-  const skip = new Set(exclude.map((e) => path.resolve(e)));
+  const skip = [...new Set(exclude.map((e) => path.resolve(e)))];
   const styles: string[] = [];
   const svgs: string[] = [];
   const comps: string[] = [];
-  const started = Date.now();
-  let entries = 0;
-  const walk = async (dir: string, depth: number): Promise<void> => {
-    if (depth > 10 || entries > MAX_ENTRIES || Date.now() - started > MAX_MS) return;
-    let list;
-    try {
-      list = await readdir(dir, { withFileTypes: true });
-    } catch {
-      return;
-    }
-    entries += list.length;
-    list.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
-    for (const e of list) {
-      const p = path.join(dir, e.name);
-      if (e.isDirectory()) {
-        if (!e.name.startsWith(".") && !SKIP_DIRS.has(e.name) && !skip.has(p)) await walk(p, depth + 1);
-      } else if (e.isFile()) {
-        if (STYLE.test(e.name)) styles.push(p);
-        else if (/\.svg$/i.test(e.name)) svgs.push(p);
-        else if (COMPONENT_FILE.test(e.name)) comps.push(p);
-      }
-    }
+  const shown = (p: string) => path.relative(process.cwd(), p).split(path.sep).join("/");
+  let incomplete: string | undefined;
+  const sort = (p: string) => {
+    const name = path.basename(p);
+    if (STYLE.test(name)) styles.push(p);
+    else if (/\.svg$/i.test(name)) svgs.push(p);
+    else if (COMPONENT_FILE.test(name)) comps.push(p);
   };
-  await walk(root, 0);
+  const skipped = (p: string) => skip.some((s) => p === s || p.startsWith(s + path.sep));
+
+  const tracked = await gitFiles(root);
+  if (tracked?.length) {
+    for (const p of tracked) {
+      const dirs = path.relative(root, p).split(path.sep).slice(0, -1);
+      if (!dirs.some((d) => d.startsWith(".") || SKIP_DIRS.has(d)) && !skipped(p)) sort(p);
+    }
+  } else {
+    const started = Date.now();
+    let entries = 0;
+    const walk = async (dir: string, depth: number): Promise<void> => {
+      if (depth > 10) return;
+      if (entries > maxEntries || Date.now() - started > MAX_MS) {
+        incomplete ??= `stopped after ${entries > maxEntries ? `${maxEntries} entries` : `${MAX_MS / 1000}s`}, before ${shown(dir) || "."}`;
+        return;
+      }
+      let list;
+      try {
+        list = await readdir(dir, { withFileTypes: true });
+      } catch {
+        return;
+      }
+      entries += list.length;
+      list.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+      for (const e of list) {
+        const p = path.join(dir, e.name);
+        if (e.isDirectory()) {
+          if (!e.name.startsWith(".") && !SKIP_DIRS.has(e.name) && !skipped(p)) await walk(p, depth + 1);
+        } else if (e.isFile()) sort(p);
+      }
+    };
+    await walk(root, 0);
+  }
+  if (styles.length > MAX_STYLES) incomplete ??= `read only the first ${MAX_STYLES} of ${styles.length} stylesheets`;
 
   const idx: ProjectIndex = { colors: new Map(), fonts: new Map(), icons: new Map(), components: new Map(), textStyles: [] };
   const rules: { cls: string; decls: string; file: string }[] = [];
-  const shown = (p: string) => path.relative(process.cwd(), p).split(path.sep).join("/");
   const add = (m: Map<string, string[]>, key: string, ref: string) => {
     const list = m.get(key) ?? [];
     if (!list.includes(ref)) list.push(ref);
@@ -94,7 +119,7 @@ export async function scanProject(root: string, exclude: string[] = []): Promise
   // Variables: name → raw value, in file order; aliases (var(--a) → --b) resolved after.
   const vars = new Map<string, string>();
   const classes = new Map<string, string>();
-  for (const f of styles.slice(0, 600)) {
+  for (const f of styles.slice(0, MAX_STYLES)) {
     const css = await readText(f, 1_000_000);
     if (!css) continue;
     const text = css.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
@@ -162,7 +187,7 @@ export async function scanProject(root: string, exclude: string[] = []): Promise
     if (t) idx.textStyles.push({ ...t, ref: `.${r.cls} (${r.file})` });
   }
 
-  for (const f of svgs.slice(0, 3000)) {
+  for (const f of svgs.slice(0, MAX_SVGS)) {
     const svg = await readText(f, 64_000);
     const s = svg && shapeOf(svg);
     if (!s) continue;
@@ -179,8 +204,31 @@ export async function scanProject(root: string, exclude: string[] = []): Promise
   }
   for (const [c, f] of classes) add(idx.components, c.toLowerCase(), `.${c} (${f})`);
 
+  if (svgs.length > MAX_SVGS) incomplete ??= `read only the first ${MAX_SVGS} of ${svgs.length} SVG files`;
+  if (incomplete) idx.incomplete = `project scan of ${shown(root) || "."} ${incomplete}`;
+
   const empty = !idx.colors.size && !idx.fonts.size && !idx.icons.size && !idx.components.size && !idx.textStyles.length;
-  return empty ? undefined : idx;
+  return empty && !incomplete ? undefined : idx;
+}
+
+/** Files under `root` that git tracks or would track (ignored ones left out); undefined outside a git work tree. */
+async function gitFiles(root: string): Promise<string[] | undefined> {
+  try {
+    const { stdout } = await promisify(execFile)("git", ["ls-files", "-z", "--cached", "--others", "--exclude-standard"], {
+      cwd: root,
+      maxBuffer: 256 * 1024 * 1024,
+      timeout: 10_000,
+    });
+    return stdout.split("\0").filter(Boolean).map((f) => path.join(root, f));
+  } catch {
+    return undefined;
+  }
+}
+
+/** Tells the agent reading the output that a missing project match proves nothing when the scan was cut short. */
+export function withScanNote(text: string, idx: ProjectIndex | undefined): string {
+  if (!idx?.incomplete) return text;
+  return `${text}\n\n## project scan incomplete\n${idx.incomplete}: a colour, font, icon or component without a project match may still exist, so search the code before adding a copy`;
 }
 
 /** `"Inter", system-ui, sans-serif` → "inter". */
