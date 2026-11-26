@@ -48,10 +48,10 @@ esac
 PROMPT="Implement the Figma frame at $URL as a static web page, as faithfully as you can: exact layout, sizes, spacing, colours, typography and icons.
 Write it to ./index.html (plain HTML + CSS, no build step; put any downloaded assets under ./assets/). The frame's root element must have id=\"root\" and exactly the frame's size.
 Read the design only with $TOOLNAME. Stay inside the current directory. Work autonomously and finish with the single line: DONE."
-[ -n "${SEED:-}" ] && PROMPT="This directory is an existing front-end project: read its README first. Implement the Figma frame at $URL as a new page of it, ./index.html, as faithfully as you can: exact layout, sizes, spacing, colours, typography and icons.
-Build it the way this project builds pages: reuse its tokens, components and icons wherever they match the design, and add new ones in the same style only where nothing fits. No build step; put downloaded images under ./assets/. The frame's root element must have id=\"root\" and exactly the frame's size.
+[ -n "${SEED:-}" ] && PROMPT="This directory is an existing front-end project: read its README first. ${TASK:-Implement the Figma frame at $URL as a new page of it, ./index.html, as faithfully as you can: exact layout, sizes, spacing, colours, typography and icons.
+Build it the way this project builds pages: reuse its tokens, components and icons wherever they match the design, and add new ones in the same style only where nothing fits. No build step; put downloaded images under ./assets/. The frame's root element must have id=\"root\" and exactly the frame's size.}
 Read the design only with $TOOLNAME. Stay inside the current directory. Work autonomously and finish with the single line: DONE."
-# TASK_NOTE adds screen-specific instructions, e.g. a related component set to build once.
+# TASK replaces the SEED task (for projects whose pages need a build); TASK_NOTE adds screen-specific instructions, e.g. a related component set to build once.
 [ -n "${TASK_NOTE:-}" ] && PROMPT="$PROMPT
 
 $TASK_NOTE"

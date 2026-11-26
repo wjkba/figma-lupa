@@ -40,6 +40,38 @@ describe("project index", () => {
     expect(fontRefs(idx, "Inter")).toEqual(["var(--font-ui)"]);
   });
 
+  it("names Tailwind v4 theme utilities first, with Tailwind's defaults unless reset", async () => {
+    const root = await project({
+      "assets/css/app.css": `@import "tailwindcss" source(none);
+        @plugin "@tailwindcss/forms";
+        :root { --primary: #8a5c8a; }
+        .datepicker { --dp-border: #dddddd; }
+        @theme inline { --color-primary: var(--primary); --font-sans: "Geist", sans-serif; }
+        @theme static {
+          --text-*: initial;
+          --color-grey-200: #DDDDDD;
+          --text-caps: 11px;
+          --text-body: 14px; --text-body--line-height: 20px;
+        }`,
+    });
+    const idx = (await scanProject(root))!;
+    expect(colorRefs(idx, "#dddddd")).toEqual(["*-grey-200", "var(--dp-border)"]);
+    expect(colorRefs(idx, "#8a5c8a")).toEqual(["*-primary", "var(--primary)"]);
+    // Tailwind's default palette, behind the project's names.
+    expect(colorRefs(idx, "#ffffff")).toEqual(["*-white"]);
+    expect(fontRefs(idx, "Geist")).toEqual(["font-sans"]);
+    expect(textRefs(idx, "Geist 400 14/20")).toEqual(["text-body"]);
+    expect(textRefs(idx, "Geist 500 14/normal≈17")).toEqual(["text-body font-medium leading-[17px]"]);
+    expect(textRefs(idx, "Geist 400 11/normal ls:0.55px uppercase")).toEqual(["text-caps tracking-wider uppercase"]);
+    // --text-*: initial drops text-sm and the other default sizes.
+    expect(textRefs(idx, "Geist 400 16/24")).toEqual([]);
+
+    const plain = await project({ "a.css": `@import "tailwindcss"; @theme { --color-*: initial; --color-ink: #111111; }` });
+    const p = (await scanProject(plain))!;
+    expect(colorRefs(p, "#ffffff")).toEqual([]);
+    expect(textRefs(p, "Inter 600 14/20")).toEqual(["text-sm font-semibold"]);
+  });
+
   it("maps typography to classes that only set text properties", async () => {
     const root = await project({
       "base.css": `:root { --font-text: "Brand Text", sans-serif; }

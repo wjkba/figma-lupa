@@ -8,6 +8,9 @@ import os from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
 import type { ProjectHints } from "../model/render";
+import { phoenixComponents, reactComponents } from "./code-components";
+import { codeIcons, iconLibraries, type CodeIcon, type IconLibrary } from "./icons";
+import { TAILWIND_THEME } from "./tailwind-theme";
 
 export interface ProjectIndex {
   /** #rrggbb or #rrggbbaa → how code refers to it: var(--x), $x, @x, hsl(var(--x)). */
@@ -16,12 +19,28 @@ export interface ProjectIndex {
   fonts: Map<string, string[]>;
   /** SVG files by drawing (see `shapeOf`), paths relative to the current directory. */
   icons: Map<string, { file: string; nums: number[] }[]>;
-  /** Slug ("search-field") → where it is defined: ".search-field (components/search.css)", "src/SearchField.tsx". */
+  /**
+   * Slug ("search-field") → where it is defined: ".search-field (components/search.css)", "src/SearchField.tsx",
+   * or with its props: `<Button variant="default*|outline"> (src/components/ui/button.tsx)`.
+   */
   components: Map<string, string[]>;
   /** Classes that only set text properties (.t-body { font: 400 14px/17px var(--font-text) }). */
   textStyles: TextStyle[];
+  /** Icon libraries the project uses (Lucide, Heroicons), loaded when an icon is matched. */
+  iconLibs?: IconLibrary[];
+  /** Tailwind v4 theme: text sizes and the names of font weights and tracking, for utility classes. */
+  tailwind?: TailwindTheme;
   /** Set when the scan stopped before reading the whole project, so a missing match proves nothing. */
   incomplete?: string;
+}
+
+interface TailwindTheme {
+  /** `--text-sm: 0.875rem` → text-sm; `own` when the project defines it rather than Tailwind's defaults. */
+  text: { cls: string; size: number; lineHeight?: number; weight?: number; letterSpacing?: number; own: boolean }[];
+  /** 500 → "medium" */
+  weights: Map<number, string>;
+  /** em → "tight" */
+  tracking: Map<number, string>;
 }
 
 interface TextStyle {
@@ -51,6 +70,7 @@ const MAX_ENTRIES = 30000;
 const MAX_MS = 2000;
 const MAX_STYLES = 600;
 const MAX_SVGS = 3000;
+const MAX_CODE = 4000;
 
 /**
  * Index the project under `root`, leaving out `exclude` (folders Lupa writes to).
@@ -64,6 +84,8 @@ export async function scanProject(root: string, exclude: string[] = [], maxEntri
   const styles: string[] = [];
   const svgs: string[] = [];
   const comps: string[] = [];
+  const manifests: string[] = [];
+  const elixir: string[] = [];
   const shown = (p: string) => path.relative(process.cwd(), p).split(path.sep).join("/");
   let incomplete: string | undefined;
   const sort = (p: string) => {
@@ -71,6 +93,8 @@ export async function scanProject(root: string, exclude: string[] = [], maxEntri
     if (STYLE.test(name)) styles.push(p);
     else if (/\.svg$/i.test(name)) svgs.push(p);
     else if (COMPONENT_FILE.test(name)) comps.push(p);
+    else if (name === "package.json" || name === "mix.exs") manifests.push(p);
+    else if (name.endsWith(".ex")) elixir.push(p);
   };
   const skipped = (p: string) => skip.some((s) => p === s || p.startsWith(s + path.sep));
 
@@ -119,10 +143,20 @@ export async function scanProject(root: string, exclude: string[] = [], maxEntri
   // Variables: name → raw value, in file order; aliases (var(--a) → --b) resolved after.
   const vars = new Map<string, string>();
   const classes = new Map<string, string>();
+  // Tailwind v4: variables declared in @theme (or a plugin's theme block, like daisyUI's) become
+  // utilities (--color-grey-200 → bg-grey-200); `--color-*: initial` drops Tailwind's defaults.
+  let tailwind = false;
+  const theme = new Set<string>();
+  const resets: string[] = [];
   for (const f of styles.slice(0, MAX_STYLES)) {
     const css = await readText(f, 1_000_000);
     if (!css) continue;
     const text = css.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
+    if (/@import\s+(?:url\(\s*)?["']tailwindcss(?:\/[^"']*)?["']|@theme\b/.test(text)) tailwind = true;
+    for (const block of themeBlocks(text)) {
+      for (const m of block.matchAll(/(?<=(?:^|[{;])\s*)(--[\w-]+)\s*:/g)) theme.add(m[1]!);
+      for (const m of block.matchAll(/(--[\w-]*)\*\s*:\s*initial/g)) resets.push(m[1]!);
+    }
     // The first definition of a name wins.
     const define = (re: RegExp) => {
       for (const m of text.matchAll(re)) if (!vars.has(m[1]!)) vars.set(m[1]!, m[2]!.trim());
@@ -143,13 +177,31 @@ export async function scanProject(root: string, exclude: string[] = [], maxEntri
       }
     }
   }
+  // Tailwind's own theme, behind the project's, unless the project reset that namespace.
+  const defaults = new Set<string>();
+  if (tailwind) {
+    for (const [k, v] of Object.entries(TAILWIND_THEME)) {
+      // `--font-*: initial` resets font families only; font weights are their own namespace.
+      if (vars.has(k) || resets.some((r) => k.startsWith(r) && !(r === "--font-" && k.startsWith("--font-weight-")))) continue;
+      vars.set(k, v);
+      theme.add(k);
+      defaults.add(k);
+    }
+  }
+  /** The Tailwind utility a theme variable makes: `*-grey-200` (bg-, text-, border-…), `font-sans`. */
+  const utility = (name: string) => {
+    if (!theme.has(name)) return undefined;
+    const m = /^--(color|font)-([\w-]+)$/.exec(name);
+    if (!m || (m[1] === "font" && m[2]!.startsWith("weight-"))) return undefined;
+    return m[1] === "color" ? `*-${m[2]}` : `font-${m[2]}`;
+  };
   const ref = (name: string, wrap?: string) => {
+    const u = utility(name);
+    if (u) return u;
     const r = name.startsWith("--") ? `var(${name})` : name;
     return wrap ? `${wrap}(${r})` : r;
   };
-  // Aliases first (--color-bg: var(--white) is the name to use), then plain definitions.
-  const resolved: [string, string, boolean][] = [];
-  for (const [name, value] of vars) {
+  const resolve = (value: string) => {
     let v = value;
     let alias = false;
     for (let hops = 0; hops < 5; hops++) {
@@ -159,19 +211,29 @@ export async function scanProject(root: string, exclude: string[] = [], maxEntri
       v = next;
       alias = true;
     }
-    resolved.push([name, v, alias]);
+    return { v, alias };
+  };
+  // Order of the names printed for a value: the project's Tailwind utilities, then aliases
+  // (--color-bg: var(--white) is the name to use), then plain definitions, then Tailwind's defaults.
+  const ranked: { name: string; v: string; rank: number }[] = [];
+  for (const [name, value] of vars) {
+    const { v, alias } = resolve(value);
+    const rank = defaults.has(name) ? 3 : utility(name) ? 0 : alias ? 1 : 2;
+    ranked.push({ name, v, rank });
   }
-  for (const pass of [true, false]) {
-    for (const [name, v, alias] of resolved) {
-      if (alias !== pass) continue;
-      const c = parseColor(v);
-      if (c) add(idx.colors, c.hex, ref(name, c.wrap));
-      else if (/font|family|typeface/i.test(name)) {
-        const fam = firstFamily(v);
-        if (fam && !/^\d|^var\(/.test(fam)) add(idx.fonts, fam, ref(name));
-      }
+  ranked.sort((a, b) => a.rank - b.rank);
+  for (const { name, v } of ranked) {
+    const c = parseColor(v);
+    if (c) add(idx.colors, c.hex, ref(name, c.wrap));
+    else if (/font|family|typeface/i.test(name) && !/^--(font-weight|text)-/.test(name)) {
+      const fam = firstFamily(v);
+      if (fam && !/^\d|^var\(/.test(fam)) add(idx.fonts, fam, ref(name));
     }
   }
+  if (tailwind) idx.tailwind = tailwindTheme(theme, defaults, (name) => {
+    const raw = vars.get(name);
+    return raw === undefined ? undefined : resolve(raw).v;
+  });
 
   const family = (v: string | undefined): string | undefined => {
     let x = v?.trim();
@@ -196,18 +258,37 @@ export async function scanProject(root: string, exclude: string[] = [], maxEntri
     idx.icons.set(s.key, list);
   }
 
-  for (const f of comps) {
+  const ownIcons: CodeIcon[] = [];
+  for (const [k, f] of comps.entries()) {
     let stem = path.basename(f).replace(/\.[^.]+$/, "");
     if (/^index$/i.test(stem)) stem = path.basename(path.dirname(f));
-    if (NOT_COMPONENT.test(stem)) continue;
-    add(idx.components, slug(stem), shown(f));
+    if (/\.(test|spec|stories|story)$/i.test(stem)) continue;
+    // React components with their variant props; other files by name.
+    const text = /\.(tsx|jsx)$/i.test(f) && k < MAX_CODE ? await readText(f, 200_000) : undefined;
+    const found = text ? reactComponents(text) : [];
+    if (text) ownIcons.push(...codeIcons(text, shown(f)));
+    for (const c of found) add(idx.components, slug(c.name), `${c.api} (${shown(f)})`);
+    if (!found.some((c) => slug(c.name) === slug(stem)) && !NOT_COMPONENT.test(stem)) add(idx.components, slug(stem), shown(f));
+  }
+  // Phoenix function components, outside tests.
+  for (const f of elixir.filter((f) => !/(^|[/\\])test[/\\]/.test(path.relative(root, f))).slice(0, MAX_CODE)) {
+    const text = await readText(f, 400_000);
+    if (text) ownIcons.push(...codeIcons(text, shown(f), true));
+    if (!text || !/^\s*(attr|slot)\s+:/m.test(text)) continue;
+    for (const c of phoenixComponents(text)) add(idx.components, slug(c.name), `${c.api} (${shown(f)})`);
   }
   for (const [c, f] of classes) add(idx.components, c.toLowerCase(), `.${c} (${f})`);
+  // Shared UI folders first; mail templates and the like last.
+  const rank = (ref: string) => (/components?[/\\]ui[/\\]|core_components|_ui[/\\]|[/\\]components[/\\]/.test(ref) ? 0 : /mail|email|stories|example/i.test(ref) ? 2 : 1);
+  for (const list of idx.components.values()) list.sort((a, b) => rank(a) - rank(b));
+
+  const libs = await iconLibraries(root, manifests, ownIcons).catch(() => []);
+  if (libs.length) idx.iconLibs = libs;
 
   if (svgs.length > MAX_SVGS) incomplete ??= `read only the first ${MAX_SVGS} of ${svgs.length} SVG files`;
   if (incomplete) idx.incomplete = `project scan of ${shown(root) || "."} ${incomplete}`;
 
-  const empty = !idx.colors.size && !idx.fonts.size && !idx.icons.size && !idx.components.size && !idx.textStyles.length;
+  const empty = !idx.colors.size && !idx.fonts.size && !idx.icons.size && !idx.components.size && !idx.textStyles.length && !idx.tailwind?.text.length && !idx.iconLibs;
   return empty && !incomplete ? undefined : idx;
 }
 
@@ -229,6 +310,84 @@ async function gitFiles(root: string): Promise<string[] | undefined> {
 export function withScanNote(text: string, idx: ProjectIndex | undefined): string {
   if (!idx?.incomplete) return text;
   return `${text}\n\n## project scan incomplete\n${idx.incomplete}: a colour, font, icon or component without a project match may still exist, so search the code before adding a copy`;
+}
+
+/* ------------------------------------------------------------------ */
+/* Tailwind v4                                                         */
+/* ------------------------------------------------------------------ */
+
+/** Bodies of `@theme {…}`, `@theme inline {…}` and `@plugin "…" {…}` blocks (daisyUI themes register colours there). */
+function themeBlocks(css: string): string[] {
+  const out: string[] = [];
+  for (const m of css.matchAll(/@(?:theme|plugin)\b[^{;]*\{/g)) {
+    let depth = 1;
+    let i = m.index! + m[0].length;
+    const start = i;
+    for (; i < css.length && depth; i++) {
+      if (css[i] === "{") depth++;
+      else if (css[i] === "}") depth--;
+    }
+    out.push(css.slice(start, i - 1));
+  }
+  return out;
+}
+
+/** px of a line height: a length, a ratio of the font size, or Tailwind's `calc(1.25 / 0.875)`. */
+function lineHeightPx(v: string, size: number): number | undefined {
+  const c = /^calc\(\s*([\d.]+)\s*\/\s*([\d.]+)\s*\)$/.exec(v.trim());
+  return c ? (parseFloat(c[1]!) / parseFloat(c[2]!)) * size : px(v, size);
+}
+
+function tailwindTheme(theme: Set<string>, defaults: Set<string>, value: (name: string) => string | undefined): TailwindTheme {
+  const out: TailwindTheme = { text: [], weights: new Map(), tracking: new Map() };
+  // The project's names come first in `theme`, so they win over Tailwind's for the same value.
+  for (const name of theme) {
+    const v = value(name);
+    if (v === undefined) continue;
+    let m: RegExpExecArray | null;
+    if ((m = /^--font-weight-([\w-]+)$/.exec(name))) {
+      const w = parseInt(v, 10);
+      if (w && !out.weights.has(w)) out.weights.set(w, m[1]!);
+    } else if ((m = /^--tracking-([\w-]+)$/.exec(name))) {
+      const em = /^(-?[\d.]+)em$/.exec(v.trim());
+      if (em && !out.tracking.has(parseFloat(em[1]!))) out.tracking.set(parseFloat(em[1]!), m[1]!);
+    } else if ((m = /^--text-([\w-]+)$/.exec(name)) && !m[1]!.includes("--")) {
+      const size = /[a-z%]$/i.test(v.trim()) ? px(v, 16) : undefined;
+      if (!size) continue;
+      const lh = value(`${name}--line-height`);
+      const fw = value(`${name}--font-weight`);
+      const ls = value(`${name}--letter-spacing`);
+      out.text.push({
+        cls: `text-${m[1]}`,
+        size,
+        lineHeight: lh === undefined ? undefined : lineHeightPx(lh, size),
+        weight: fw === undefined ? undefined : parseInt(fw, 10) || undefined,
+        letterSpacing: ls === undefined ? undefined : px(ls, size),
+        own: !defaults.has(name),
+      });
+    }
+  }
+  return out;
+}
+
+const num = (x: number) => String(+x.toFixed(2));
+
+/** Utility classes for a text spec: the theme's size, plus what differs from it (`text-sm font-medium leading-[17px]`). */
+function tailwindText(tw: TailwindTheme, t: { size: number; weight: number; italic: boolean; lh?: number; ls: number; lsText?: string; transform: string }): string[] {
+  const sized = tw.text.filter((x) => Math.abs(x.size - t.size) <= 0.01);
+  const own = sized.filter((x) => x.own);
+  return (own.length ? own : sized).map((x) => {
+    const parts = [x.cls];
+    if ((x.weight ?? 400) !== t.weight) parts.push(`font-${tw.weights.get(t.weight) ?? `[${t.weight}]`}`);
+    if (t.italic) parts.push("italic");
+    if (t.lh !== undefined && (x.lineHeight === undefined || Math.abs(x.lineHeight - t.lh) > 0.5)) parts.push(`leading-[${num(t.lh)}px]`);
+    if (Math.abs((x.letterSpacing ?? 0) - t.ls) > 0.05) {
+      const named = [...tw.tracking].find(([em]) => Math.abs(em * t.size - t.ls) <= 0.05);
+      parts.push(named ? `tracking-${named[1]}` : `tracking-[${t.lsText ?? `${num(t.ls)}px`}]`);
+    }
+    if (t.transform !== "none") parts.push(t.transform);
+    return parts.join(" ");
+  });
 }
 
 /** `"Inter", system-ui, sans-serif` → "inter". */
@@ -373,7 +532,10 @@ export function textRefs(idx: ProjectIndex, spec: string): string[] {
   const ls = lsm ? (lsm[2] === "em" ? parseFloat(lsm[1]!) * size : parseFloat(lsm[1]!)) : 0;
   const transform = /\b(uppercase|lowercase|capitalize)\b/.exec(g.rest)?.[1] ?? "none";
   const fam = g.family.toLowerCase();
-  return idx.textStyles
+  const tw = idx.tailwind
+    ? tailwindText(idx.tailwind, { size, weight: Number(g.weight), italic: !!g.italic, lh, ls, lsText: lsm ? `${lsm[1]}${lsm[2]}` : undefined, transform })
+    : [];
+  const classes = idx.textStyles
     .filter((t) => {
       if (t.size !== size && Math.abs(t.size - size) > 0.01) return false;
       if (t.weight !== Number(g.weight) || t.italic !== !!g.italic || t.transform !== transform) return false;
@@ -385,8 +547,8 @@ export function textRefs(idx: ProjectIndex, spec: string): string[] {
       if (lh === undefined) return true;
       return typeof t.lineHeight === "number" && Math.abs(t.lineHeight - lh) <= 0.5;
     })
-    .map((t) => t.ref)
-    .slice(0, 3);
+    .map((t) => t.ref);
+  return [...classes, ...tw].slice(0, 3);
 }
 
 /* ------------------------------------------------------------------ */

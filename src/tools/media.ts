@@ -7,6 +7,7 @@ import { isDefaultName, isSetOutline, slug } from "../model/build";
 import { n } from "../model/css";
 import type { RawNode, RawSnapshot } from "../shared/raw";
 import { renderSvg } from "./browser";
+import { matchLibraryIcon } from "./icons";
 import { iconFile, type ProjectIndex } from "./project";
 import { crop, decodePng, diff, encodePng, flatten, isDiffPixel, resize, sideBySide, tiles, VISION_MAX_EDGE, type Raster } from "../image/png";
 
@@ -327,13 +328,15 @@ export async function writeAssets(
       }
       // The project already has this icon (any colour or stroke width): point at its file instead of a copy.
       const own = opts.project && iconFile(opts.project, svg);
-      const name = own || fileName(g.base, "svg");
-      if (own) reused.add(own);
+      // Or a project icon library has it: point at the library's component.
+      const lib = !own && opts.project?.iconLibs ? (await matchLibraryIcon(opts.project.iconLibs, svg, g.name))?.usage : undefined;
+      const name = own || lib || fileName(g.base, "svg");
+      if (own || lib) reused.add(name);
       else await writeFile(path.join(dir, name), svg);
       written.set(key, { name, line: lines.length, uses: 1, component: g.component, also: [] });
-      byNode.set(g.nodeId, own || rel(name));
+      byNode.set(g.nodeId, own || lib || rel(name));
       if (g.sig) bySig.set(g.sig, name);
-      lines.push(`${name} ← svg "${g.name}" #${g.nodeId} ${n(b.w)}×${n(b.h)}${own ? " (the project's own icon: not written)" : ""}`);
+      lines.push(`${name} ← svg "${g.name}" #${g.nodeId} ${n(b.w)}×${n(b.h)}${own ? " (the project's own icon: not written)" : lib ? " (from the project's icon library: not written)" : ""}`);
     }
   }
   // Figma won't export a layer that an ancestor clips away entirely (a row below a frame's

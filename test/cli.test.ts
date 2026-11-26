@@ -311,6 +311,57 @@ describe("design with an assets folder", () => {
       await hub.close();
     }
   });
+
+  it("points at Tailwind utilities, a component's props and an icon library's icon", async () => {
+    const port = 47000 + Math.floor(Math.random() * 2000);
+    const hub = new Bridge({ port });
+    await hub.start();
+    const f = new FakeFile();
+    const button = f.component({
+      name: "Button",
+      w: 120,
+      h: 32,
+      fills: [solid("#edf0ee")],
+      children: [
+        { type: "VECTOR", name: "Chevron", w: 16, h: 16, x: 8, y: 8, fills: [solid("#111111")] },
+        { type: "TEXT", name: "Label", text: "More", w: 60, h: 16, x: 32, y: 8, fills: [solid("#111111")] },
+      ],
+    });
+    const screen = f.node({ type: "FRAME", name: "Bar", w: 260, h: 32, layoutMode: "HORIZONTAL", itemSpacing: 8, children: [] });
+    f.instance(button, screen);
+    f.instance(button, screen);
+    // Lucide's chevron-up with its 1.5 px stroke outlined, at the layer's size.
+    const k = (v: number, s: number) => +((v * s) / 24).toFixed(3);
+    const outline = (w: number) =>
+      `<path fill="#111" d="M${k(6.53, w)} ${k(15.53, w)}L${k(12, w)} ${k(10.06, w)}L${k(17.47, w)} ${k(15.53, w)}L${k(18.53, w)} ${k(14.47, w)}L${k(12, w)} ${k(7.94, w)}L${k(5.47, w)} ${k(14.47, w)}Z"/>`;
+    const ws = await connectFakePlugin({ port, file: f, fileName: "Tw", selection: [screen.id], svg: (w) => outline(w) });
+    const root = await mkdtemp(path.join(tmpdir(), "lupa-project-"));
+    const rel = (p: string) => path.relative(process.cwd(), path.join(root, p));
+    try {
+      await hub.waitForPlugin(2000);
+      const files: Record<string, string> = {
+        "package.json": JSON.stringify({ dependencies: { "lucide-react": "1.0.0", "class-variance-authority": "0.7.1" } }),
+        "node_modules/lucide-react/dist/esm/icons/chevron-up.js": 'const __iconNode = [["path", { d: "m18 15-6-6-6 6", key: "a" }]];',
+        "src/app.css": '@import "tailwindcss"; @theme { --color-field: #EDF0EE; }',
+        "src/components/ui/button.tsx": `const buttonVariants = cva("x", { variants: { variant: { default: "a", ghost: "b" } }, defaultVariants: { variant: "default" } });
+export function Button(props) { return <button className={buttonVariants(props)} /> }`,
+      };
+      for (const [p, text] of Object.entries(files)) {
+        await mkdir(path.dirname(path.join(root, p)), { recursive: true });
+        await writeFile(path.join(root, p), text);
+      }
+      const dir = path.join(root, "assets");
+      const r = await cli(["design", "-d", dir, "--project", root], hub);
+      expect(r.code).toBe(0);
+      expect(r.out).toContain(`assets: 0 files in ${dir}/ + 1 icon the project already has`);
+      expect(r.out).toContain("src:<ChevronUp /> from lucide-react");
+      expect(r.out).toContain("#edf0ee → *-field");
+      expect(r.out).toContain(`// project has: <Button variant="default*|ghost"> (${rel("src/components/ui/button.tsx")})`);
+    } finally {
+      ws.close();
+      await hub.close();
+    }
+  });
 });
 
 describe("hidden Figma window", () => {

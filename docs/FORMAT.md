@@ -59,12 +59,20 @@ text #15:1 312×28 w:fill; h:hug; font:$Heading/H3; color:$text/primary; text-al
 
 ## The codebase's own tokens, icons and components
 
-`lupa design` scans the folder it runs in (or `--project DIR`; `--project none` turns this off). It reads CSS, SCSS and Less variables, SVG files, component files (`.tsx`, `.jsx`, `.vue`, `.svelte`, `.astro`) and CSS class names. It skips `node_modules`, build output, hidden folders and the assets folder.
+`lupa design` scans the folder it runs in (or `--project DIR`; `--project none` turns this off). It reads CSS, SCSS and Less variables, Tailwind v4 `@theme` blocks, SVG files, the icon libraries in `package.json` and `mix.exs`, component files (`.tsx`, `.jsx`, `.vue`, `.svelte`, `.astro`, and Phoenix components in `.ex`) and CSS class names. It skips `node_modules`, build output, hidden folders and the assets folder.
 
 - `$Paper = #ffffff → var(--color-bg)`: the project's variable with that value. Aliases (`--color-bg: var(--white)`) come first. A `project colors for values above:` list does the same for raw colours in the tree. Fonts get it in the header.
 - `T4 = Inter 400 14/135%≈19 → .t-paragraph (styles/base.css)`: a class that sets only text properties (font, line-height, letter-spacing, text-transform, colour) with the same family, weight, size, line height, letter spacing and case.
-- `// project has: .badge (components/badge.css)` under a component: the project defines a component or class by that name.
+- In a Tailwind v4 project, variables declared in `@theme` (and in plugin theme blocks such as daisyUI's) print as the utilities they make, ahead of other names, and Tailwind's default theme counts unless the project resets it (`--color-*: initial`):
+  - `#dddddd → *-grey-200`: use `bg-grey-200`, `text-grey-200`, `border-grey-200` and so on.
+  - `fonts: Geist 400/500 → font-sans`.
+  - `T4 = Geist 500 14/20 → text-sm font-medium leading-[20px]`: the theme's text size of that size, plus the classes for what differs from it (weight, line height, tracking, case).
+- `// project has: .badge (components/badge.css)` under a component: the project defines a component or class by that name. Where Lupa can read a component's props, it prints them, `*` marking the default:
+  - React (`.tsx`, `.jsx`): `<Button variant="default*|outline|ghost" size="sm|lg"> (src/components/ui/button.tsx)` from `cva(…)`/`tv(…)` variants, or string-union props (`tone?: "neutral" | "danger"`) when the file has one component. Each exported component of a file counts (`CardHeader` for "Card header").
+  - Phoenix (`.ex`): `<.button variant="primary*|ghost" size="big|small" disabled> <:actions>` from the `attr` declarations (`values:` lists, also through module attributes) and `slot`s before `def button(assigns)`.
+  - Shared UI folders (`components/ui`, `core_components`, `*_ui/`, `components/`) come first, mail templates last.
 - With `-d`, an icon the project already has (the same drawing, in any colour, stroke width or size) is not written again. Its `src:` points at the project's file.
+- With `-d`, an icon from an icon library the project declares and has installed is not written either. Its `src:` says how the project uses it: `<ChevronDown /> from lucide-react`, `<XMarkIcon /> from @heroicons/react/24/outline`, `<.icon name="hero-x-mark" />` (Phoenix), `<Lucideicons.chevron_down />` (Elixir `lucide_icons`). The project's own icon components (React or Phoenix components that render only an `<svg>`) come first: `<PlusIcon /> (components/icons/plus.tsx)`. A library the project's lint rules forbid importing is skipped. The drawings are compared as points along their lines, so a stroke Figma exported as an outline still matches, and so does the same drawing at another size or in a cropped frame.
 
 ## Components
 

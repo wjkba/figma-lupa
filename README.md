@@ -12,7 +12,7 @@ lupa design "<figma link>" -d src/assets --screenshot
 
 - **A compact tree of the frame.** It holds the layout as flex/grid, exact sizes and CSS values, design tokens by name, and each repeated component once, with per-instance overrides.
 - **The frame's icons and images**, written to `src/assets`, with each file named on its layer.
-- **Your codebase's own names.** Run in your project, it puts the project's variable or class next to each colour, font and text style (`#ffffff → var(--color-bg)`). It also says where a component already exists, and points icons the project already has at their files instead of writing copies.
+- **Your codebase's own names.** Run in your project, it puts the project's variable or class next to each colour, font and text style (`#ffffff → var(--color-bg)`, or `*-grey-200` and `text-sm font-medium` with Tailwind v4). It says where a component already exists and which props it takes (React `cva` variants, Phoenix `attr`s). Icons the project already has, as files or from Lucide or Heroicons, point at those instead of new copies.
 - **A screenshot** for the agent to look at.
 
 After building, `lupa compare` renders the page, diffs it against Figma and names the Figma layers where they differ.
