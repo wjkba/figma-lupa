@@ -3,7 +3,15 @@
   "version": "0.2.0",
   "description": "Read-only Figma CLI, MCP server and plugin for pixel-faithful design-to-code with a small context footprint.",
   "type": "module",
-  "license": "MIT",
+  "license": "GPL-3.0-or-later",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/wjkba/lupa.git"
+  },
+  "homepage": "https://github.com/wjkba/lupa#readme",
+  "bugs": {
+    "url": "https://github.com/wjkba/lupa/issues"
+  },
   "bin": {
     "lupa": "dist/cli.js"
   },
@@ -16,32 +24,35 @@
     "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p plugin/tsconfig.json",
     "test": "vitest run",
     "check": "npm run typecheck && npm test && npm run build",
-    "demo": "tsx scripts/demo.ts"
+    "demo": "tsx scripts/demo.ts",
+    "prepublishOnly": "npm run check"
   },
   "dependencies": {
-    "@modelcontextprotocol/sdk": "1.32.1",
-    "pixelmatch": "7.1.0",
-    "playwright-core": "1.64.1",
-    "pngjs": "7.0.0",
-    "ws": "8.22.0",
-    "zod": "4.6.7"
+    "playwright-core": "1.64.1"
   },
   "devDependencies": {
     "@figma/plugin-typings": "1.142.0",
+    "@modelcontextprotocol/sdk": "1.32.1",
     "@types/node": "20.19.9",
     "@types/pngjs": "6.0.5",
     "@types/ws": "8.18.1",
     "esbuild": "0.25.8",
+    "pixelmatch": "7.1.0",
+    "pngjs": "7.0.0",
     "tsx": "4.23.15",
     "typescript": "5.9.2",
-    "vitest": "4.1.12"
+    "vitest": "4.1.12",
+    "ws": "8.22.0",
+    "zod": "4.6.7"
   },
   "files": [
     "dist",
+    "!dist/*.map",
     "plugin/manifest.json",
     "plugin/dist",
     "README.md",
-    "skills"
+    "skills",
+    "LICENSE"
   ],
   "keywords": [
     "figma",

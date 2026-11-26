@@ -17,6 +17,7 @@
 import { randomUUID } from "node:crypto";
 import type { IncomingMessage } from "node:http";
 import { WebSocket, WebSocketServer } from "ws";
+import pkg from "../../package.json";
 import {
   DEFAULT_PORT,
   PROTOCOL_VERSION,
@@ -29,7 +30,7 @@ import {
   type ResponseMsg,
 } from "../shared/protocol";
 
-export const SERVER_VERSION = "0.2.0";
+export const SERVER_VERSION: string = pkg.version;
 
 const TIMEOUTS: Partial<Record<Method, number>> = { snapshot: 180_000, export: 90_000, find: 120_000, tokens: 60_000 };
 const DEFAULT_TIMEOUT = 60_000;
