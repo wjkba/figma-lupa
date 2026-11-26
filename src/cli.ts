@@ -10,13 +10,16 @@
 
 import { spawn } from "node:child_process";
 import { mkdirSync, openSync, writeFileSync } from "node:fs";
+import net from "node:net";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { Bridge, SERVER_VERSION } from "./bridge/hub";
+import { compareVersions, refreshUpdateInfo, setup, update, updateNotice } from "./install";
 import { FORMAT_LEGEND } from "./shared/legend";
-import { DEFAULT_PORT } from "./shared/protocol";
+import { DEFAULT_PORT, type PluginInfo } from "./shared/protocol";
+import { checkBrowser } from "./tools/browser";
 import type { Visual } from "./tools/media";
 import { Lupa, type ComponentsMode } from "./tools/ops";
 
@@ -52,6 +55,11 @@ Verify
       --url URL [--selector CSS] [--wait-for CSS]   render your running page (or a file:// page, served locally) at the design's width
       --image PNG                                   or use a screenshot you took
       --threshold N (0–1, default 0.1)  -o PATH
+
+Install
+  setup                 Link the Claude skill, show where the Figma plugin is, check the browser
+      --skills-dir DIR    Claude Code's skills folder (default: $CLAUDE_CONFIG_DIR/skills or ~/.claude/skills)
+  update                Install the latest Lupa from npm
 
 Other
   format                Legend for the design output
@@ -95,6 +103,8 @@ const SPECS: Record<string, OptionSpec> = {
     out: { type: "string", short: "o" },
   },
   format: {},
+  setup: { "skills-dir": { type: "string" } },
+  update: {},
   serve: { idle: { type: "string" } },
   mcp: {},
 };
@@ -224,14 +234,46 @@ function spawnHub(port: number): string {
   return logFile;
 }
 
-/** Join the running hub as a peer, starting one first if needed. */
+/** Something accepts TCP connections on the port. */
+function portInUse(port: number): Promise<boolean> {
+  return new Promise((resolve) => {
+    const s = net.connect({ port, host: "127.0.0.1" });
+    s.once("connect", () => {
+      s.destroy();
+      resolve(true);
+    });
+    s.once("error", () => resolve(false));
+  });
+}
+
+/** The hub is a `lupa serve` from an older Lupa, which stops when asked. */
+function outdatedHub(bridge: Bridge): boolean {
+  return bridge.hubCanStop && !!bridge.hubVersion && compareVersions(bridge.hubVersion, SERVER_VERSION) < 0;
+}
+
+/** Ask the hub to stop and wait until its port is free (up to 3 s). */
+async function stopHub(bridge: Bridge, port: number): Promise<void> {
+  bridge.askHubToStop();
+  await bridge.close();
+  for (const until = Date.now() + 3_000; Date.now() < until && (await portInUse(port)); ) await sleep(100);
+}
+
+/**
+ * Join the running hub as a peer, starting one first if needed. A hub left
+ * running by an older Lupa is replaced by this version's.
+ */
 async function joinHub(port: number, log: (m: string) => void): Promise<{ bridge: Bridge; fresh: boolean }> {
-  const bridge = new Bridge({ port, role: "peer", log });
+  let bridge = new Bridge({ port, role: "peer", log });
   try {
     await bridge.start();
+    if (!outdatedHub(bridge)) return { bridge, fresh: false };
+    log(`replacing the hub of Lupa ${bridge.hubVersion}`);
+    await stopHub(bridge, port);
+    bridge = new Bridge({ port, role: "peer", log });
+    await bridge.start(); // it did not stop in time: use it anyway
     return { bridge, fresh: false };
   } catch {
-    /* no hub yet */
+    /* no hub (any more) */
   }
   const logFile = spawnHub(port);
   for (const until = Date.now() + 6_000; Date.now() < until; ) {
@@ -247,17 +289,21 @@ async function joinHub(port: number, log: (m: string) => void): Promise<{ bridge
 }
 
 async function serve(port: number, idleMin: number, log: (m: string) => void): Promise<void> {
-  const bridge = new Bridge({ port, role: "hub", log });
+  const bridge: Bridge = new Bridge({ port, role: "hub", log, onStopRequest: () => stop("a newer Lupa replaces this hub") });
   try {
     await bridge.start();
   } catch (e) {
     log((e as Error).message);
     return;
   }
-  const stop = (why: string) => {
+  function stop(why: string) {
     log(`stopping: ${why}`);
     bridge.close().finally(() => process.exit(0));
-  };
+  }
+  // Commands mention a newer release; the check runs here so that they never wait on the network.
+  const check = () => refreshUpdateInfo().catch(() => {});
+  void check();
+  setInterval(check, 6 * 60 * 60 * 1000);
   if (idleMin > 0) {
     setInterval(() => {
       if (bridge.idleMs > idleMin * 60_000) stop(`idle for ${idleMin} min`);
@@ -266,6 +312,17 @@ async function serve(port: number, idleMin: number, log: (m: string) => void): P
   process.on("SIGINT", () => stop("SIGINT"));
   process.on("SIGTERM", () => stop("SIGTERM"));
   await new Promise(() => {}); // until stopped
+}
+
+/** Plugins whose code is from another Lupa version: Figma keeps running the old code until the plugin is restarted. */
+export function pluginWarnings(plugins: PluginInfo[]): string[] {
+  return plugins
+    .filter((p) => p.pluginVersion && p.pluginVersion !== SERVER_VERSION)
+    .map(
+      (p) =>
+        `the Lupa plugin in "${p.fileName}" is version ${p.pluginVersion}, lupa is ${SERVER_VERSION}. Close the plugin in Figma and run it again. ` +
+        "If it keeps the old version, Figma loads it from an old folder: run lupa setup and import the manifest it shows.",
+    );
 }
 
 export interface CliIO {
@@ -310,6 +367,15 @@ export async function runCli(argv: string[], io: CliIO = { out: (t) => process.s
     io.out(FORMAT_LEGEND);
     return 0;
   }
+  if (cmd === "setup") {
+    io.out(await setup({ skillsDir: str(values, "skills-dir"), checkBrowser }));
+    return 0;
+  }
+  if (cmd === "update") {
+    const r = await update();
+    (r.code ? io.err : io.out)(r.text);
+    return r.code;
+  }
 
   const debug = !!process.env.LUPA_DEBUG;
   let port: number;
@@ -341,6 +407,7 @@ export async function runCli(argv: string[], io: CliIO = { out: (t) => process.s
     // A hub that just started has to wait for the plugin's reconnect backoff.
     if (fresh) lupa.pluginWaitMs = 8_000;
     io.out(await run(cmd, values, positionals, lupa));
+    for (const line of [...pluginWarnings(bridge.list()), updateNotice()]) if (line) io.err(`lupa: ${line}`);
     return 0;
   } catch (e) {
     io.err(`Error: ${(e as Error).message}`);

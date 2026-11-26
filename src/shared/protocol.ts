@@ -202,6 +202,8 @@ export interface HelloPeer {
   t: "hello";
   role: "peer";
   protocol: number;
+  /** The peer's Lupa version (absent before 0.2.1). */
+  version?: string;
 }
 
 export interface StateUpdate {
@@ -246,6 +248,13 @@ export interface WelcomeMsg {
   role: "plugin" | "peer";
   conn: string;
   serverVersion: string;
+  /** The hub is a `lupa serve` process that stops when a peer sends "stop" (absent before 0.2.1). */
+  canStop?: boolean;
+}
+
+/** Peer → hub: stop, so that a newer Lupa can start its own hub. */
+export interface StopMsg {
+  t: "stop";
 }
 
 export type AnyMsg =
@@ -257,4 +266,5 @@ export type AnyMsg =
   | ResponseMsg
   | PluginsMsg
   | WelcomeMsg
+  | StopMsg
   | { t: "list" };

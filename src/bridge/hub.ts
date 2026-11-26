@@ -78,6 +78,10 @@ export interface BridgeOptions {
   log?: (msg: string) => void;
   /** auto (default): become the hub if the port is free, else a peer. hub/peer: only that role, one attempt. */
   role?: "auto" | "hub" | "peer";
+  /** Hub: called when a peer asks it to stop (a newer Lupa replacing it). Without it the hub ignores the request. */
+  onStopRequest?: () => void;
+  /** The version this process reports (tests). */
+  version?: string;
 }
 
 export class Bridge {
@@ -99,12 +103,24 @@ export class Bridge {
   private readonly waiters = new Set<() => void>();
   private readonly want: "auto" | "hub" | "peer";
   private activeAt = Date.now();
+  private readonly onStopRequest?: () => void;
+  readonly version: string;
+  /** Peer: the hub's version and whether it stops on request. */
+  hubVersion?: string;
+  hubCanStop = false;
 
   constructor(opts: BridgeOptions = {}) {
     this.port = opts.port ?? Number(process.env.LUPA_PORT ?? DEFAULT_PORT);
     this.host = opts.host ?? "127.0.0.1";
     this.log = opts.log ?? (() => {});
     this.want = opts.role ?? "auto";
+    this.onStopRequest = opts.onStopRequest;
+    this.version = opts.version ?? SERVER_VERSION;
+  }
+
+  /** Peer: ask the hub to stop. Only `lupa serve` hubs (hubCanStop) do. */
+  askHubToStop(): void {
+    if (this.hubSocket?.readyState === WebSocket.OPEN) this.hubSocket.send(JSON.stringify({ t: "stop" }));
   }
 
   /** Milliseconds since this process last handled or forwarded a request. */
@@ -284,7 +300,7 @@ export class Bridge {
         ws.terminate();
         finish(false);
       }, 2_000);
-      ws.on("open", () => ws.send(JSON.stringify({ t: "hello", role: "peer", protocol: PROTOCOL_VERSION })));
+      ws.on("open", () => ws.send(JSON.stringify({ t: "hello", role: "peer", protocol: PROTOCOL_VERSION, version: this.version })));
       ws.on("message", (data) => {
         let msg: AnyMsg;
         try {
@@ -294,6 +310,8 @@ export class Bridge {
         }
         if (msg.t === "welcome") {
           this.hubSocket = ws;
+          this.hubVersion = msg.serverVersion;
+          this.hubCanStop = msg.canStop === true;
           this.role = "peer";
           this.log("connected to hub as peer");
           finish(true);
@@ -380,7 +398,7 @@ export class Bridge {
         } else {
           this.peers.add(ws);
         }
-        ws.send(JSON.stringify({ t: "welcome", role: msg.role, conn, serverVersion: SERVER_VERSION }));
+        ws.send(JSON.stringify({ t: "welcome", role: msg.role, conn, serverVersion: this.version, canStop: !!this.onStopRequest }));
         if (msg.role === "peer") ws.send(JSON.stringify({ t: "plugins", plugins: this.list() }));
         return;
       }
@@ -413,7 +431,10 @@ export class Bridge {
       }
 
       // Peer.
-      if (msg.t === "list") {
+      if (msg.t === "stop") {
+        this.log(this.onStopRequest ? "a newer Lupa asked this hub to stop" : "ignored a stop request (not a lupa serve hub)");
+        this.onStopRequest?.();
+      } else if (msg.t === "list") {
         ws.send(JSON.stringify({ t: "plugins", plugins: this.list() }));
       } else if (msg.t === "req") {
         let target: PluginConn | undefined;

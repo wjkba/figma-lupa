@@ -114,19 +114,31 @@ export function cachedChromiums(): string[] {
   return dirs.flatMap((d) => inside.map((p) => path.join(root, d, p))).filter((p) => existsSync(p));
 }
 
-async function launch(chromium: PwChromium): Promise<PwBrowser> {
-  const attempts: { executablePath?: string; channel?: string }[] = [];
-  if (process.env.LUPA_BROWSER) attempts.push({ executablePath: process.env.LUPA_BROWSER });
-  attempts.push({}, ...cachedChromiums().map((p) => ({ executablePath: p })), { channel: "chrome" });
+/** Start the first browser that works; `label` says which one it is. */
+async function launch(chromium: PwChromium): Promise<{ browser: PwBrowser; label: string }> {
+  const attempts: { executablePath?: string; channel?: string; label: string }[] = [];
+  if (process.env.LUPA_BROWSER) attempts.push({ executablePath: process.env.LUPA_BROWSER, label: `LUPA_BROWSER (${process.env.LUPA_BROWSER})` });
+  attempts.push(
+    { label: "Playwright's Chromium" },
+    ...cachedChromiums().map((p) => ({ executablePath: p, label: `Playwright's Chromium (${p})` })),
+    { channel: "chrome", label: "Google Chrome" },
+  );
   const errors: string[] = [];
-  for (const a of attempts) {
+  for (const { label, ...a } of attempts) {
     try {
-      return await chromium.launch({ ...a, headless: true });
+      return { browser: await chromium.launch({ ...a, headless: true }), label };
     } catch (e) {
       errors.push(`${a.executablePath ?? a.channel ?? "bundled"}: ${String((e as Error).message).split("\n")[0]}`);
     }
   }
   throw new Error(`Could not start Chromium. ${INSTALL_HINT}\n${errors.map((e) => `  ${e}`).join("\n")}`);
+}
+
+/** Start and close the browser compare would use; returns which one it is. */
+export async function checkBrowser(): Promise<string> {
+  const { browser, label } = await launch(await loadChromium());
+  await browser.close();
+  return label;
 }
 
 interface Canvas2D {
@@ -188,7 +200,7 @@ async function serveFile(url: string): Promise<{ url: string; close(): void }> {
 export async function renderUrl(opts: RenderOptions): Promise<Rendered> {
   const served = opts.url.startsWith("file:") ? await serveFile(opts.url) : undefined;
   try {
-    const browser = await launch(await loadChromium());
+    const { browser } = await launch(await loadChromium());
     try {
       const page = await browser.newPage({
         viewport: { width: Math.round(opts.width), height: opts.height ?? 900 },
@@ -232,7 +244,7 @@ export async function renderSvg(svg: string, o: { width: number; height: number;
   const file = path.join(dir, `render-${process.pid}-${Date.now()}.svg`);
   await writeFile(file, svg);
   try {
-    const browser = await launch(await loadChromium());
+    const { browser } = await launch(await loadChromium());
     try {
       const page = await browser.newPage({
         viewport: { width: Math.ceil(o.width), height: Math.ceil(o.height) },

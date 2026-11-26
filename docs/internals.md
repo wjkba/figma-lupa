@@ -53,14 +53,24 @@ Figma (plugin sandbox)          plugin UI iframe        Lupa processes
   - A `lupa` command joins the running hub, or starts `lupa serve` in the background first.
   - An MCP server becomes the hub itself when none is running.
   - If the hub exits, a peer MCP server takes over and the plugin reconnects.
+  - Each side reports its version when it connects. A command from a newer Lupa stops a `lupa serve` hub from an older one and starts its own, so an update takes effect without waiting for the old hub to idle out. A hub that an MCP server runs is left alone. A plugin on another version is named in a warning, since Figma keeps running its old code until it is restarted.
 - **Security.**
   - The socket listens on loopback only.
   - Connections that send an `Origin` must come from Figma (`null` or `*.figma.com`) and may only act as the plugin. Connections without one (Node) may only act as peers. A web page you visit cannot drive Lupa.
   - The protocol has no write operations.
+  - The only request to the internet is the update check: once a day the hub asks `registry.npmjs.org` for the latest version of the package. It carries nothing about your designs or your project. `LUPA_NO_UPDATE_CHECK=1` turns it off.
 - **Screenshots when Figma is hidden.** Figma stops PNG exports while its window isn't rendered, but snapshots and SVG exports keep working. If a PNG doesn't arrive in time, `screenshot` and `compare` render the SVG export in Chromium and say so. The wait is 10 s, or 2.5 s when the plugin reports that Figma draws no frames (`LUPA_RASTER_WAIT_MS` overrides both).
 - **`compare` on `file://` pages.** Chromium blocks CSS masks, ES modules and `fetch()` on `file://`. For the render, `compare` therefore serves the page's folder on a loopback port, or the current folder when the page is inside it.
 
 ## Development
+
+To run Lupa from a clone instead of npm:
+
+```bash
+npm ci && npm run build
+npm link          # puts this checkout's `lupa` on your PATH
+lupa setup        # links the skill from this checkout
+```
 
 ```bash
 npm run check     # typecheck (server + plugin) → tests → build

@@ -7,7 +7,7 @@ export function formatStatus(plugins: PluginInfo[], role: string, port: number):
   if (!plugins.length) {
     return [
       `Lupa ${role} on port ${port}. No Figma file connected.`,
-      "In Figma: open the file → Plugins → Development → Lupa (import plugin/manifest.json once). Keep the plugin window open.",
+      "In Figma: open the file → Plugins → Development → Lupa. Keep the plugin window open. Not in the list yet? lupa setup shows the manifest to import once.",
     ].join("\n");
   }
   const lines = [`Lupa ${role} on port ${port}. Connected files (most recently active first):`];

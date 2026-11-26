@@ -3,6 +3,7 @@
 import { PNG } from "pngjs";
 import { WebSocket } from "ws";
 import { snapshot } from "../plugin/src/extract";
+import { SERVER_VERSION } from "../src/bridge/hub";
 import { PROTOCOL_VERSION } from "../src/shared/protocol";
 import type { FakeFile } from "./fake-figma";
 
@@ -56,7 +57,7 @@ export function connectFakePlugin(o: FakePluginOptions): Promise<WebSocket> {
           t: "hello",
           role: "plugin",
           protocol: PROTOCOL_VERSION,
-          pluginVersion: "test",
+          pluginVersion: SERVER_VERSION,
           fileName: o.fileName,
           fileKey: o.fileKey,
           pageId: "0:1",

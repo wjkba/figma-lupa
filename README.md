@@ -97,17 +97,27 @@ The full format is in [docs/FORMAT.md](docs/FORMAT.md).
 Requirements: Node 20+ and Figma (desktop app or browser).
 
 ```bash
-git clone <this repo> figma-lupa && cd figma-lupa
-npm ci && npm run build
-npm link                                                   # puts `lupa` on your PATH
-mkdir -p ~/.claude/skills && cp -r skills/figma-implement ~/.claude/skills/
+npm install -g figma-lupa
+lupa setup
 ```
 
-1. **Import the plugin.** In any Figma file, go to *Plugins → Development → Import plugin from manifest…* and pick `plugin/manifest.json`.
-2. **The skill** you just copied teaches Claude the commands and the output format. It loads only for Figma work, so Lupa costs no context in other sessions.
-3. **Browser for `compare --url`:** Lupa uses Playwright. It looks for `LUPA_BROWSER`, then Playwright's browsers, then Google Chrome. If you have none, run `npx playwright install chromium`.
+`lupa setup` does the rest and says what it did. You can run it again at any time.
+
+1. **The skill:** it links Lupa's skill into `~/.claude/skills` (or `$CLAUDE_CONFIG_DIR/skills`). The skill teaches Claude the commands and the output format. It loads only for Figma work, so Lupa costs no context in other sessions.
+2. **The plugin:** it prints the path of the plugin's manifest. Import it once: in any Figma file, *Plugins → Development → Import plugin from manifest…*.
+3. **Browser for `compare --url`:** it checks for one. Lupa looks for `LUPA_BROWSER`, then Playwright's browsers, then Google Chrome. If you have none, run `npx playwright install chromium`.
 
 **Optional MCP server**, for clients without a shell: `claude mcp add --scope user lupa -- lupa mcp`.
+
+## Updating
+
+```bash
+lupa update
+```
+
+Then close the Lupa plugin in Figma and run it again. The skill and the plugin's manifest stay at the same paths, so there is nothing to copy or re-import. The next `lupa` command replaces the background hub with the new version.
+
+Lupa asks npm for a newer version once a day, and a command mentions it when there is one. Set `LUPA_NO_UPDATE_CHECK=1` to turn this off.
 
 ## Daily use
 
@@ -137,6 +147,7 @@ A target is a Figma URL (in quotes), node ids like `12:34`, or nothing for the c
 ## Troubleshooting
 
 - **"No Figma file is connected":** run the plugin in the file and keep its window open. After updating Lupa, run the plugin again.
+- **"the Lupa plugin … is version X":** Figma runs the old plugin code until you close the plugin and run it again. If it keeps the old version, Figma loads it from an old folder: run `lupa setup` and import the manifest it shows.
 - **"used Figma's SVG export":** Figma stops rendering PNGs while its window is hidden or covered, so Lupa rendered the SVG export in Chromium instead. Layout and text match; blur, some newer effects and occasionally a stroke can be missing. For an exact render, bring Figma to the front and run the command again.
 - **Port in use:** set `LUPA_PORT`, change the port in `plugin/src/ui.html` and `plugin/manifest.json`, and rebuild.
 - **Logs:** the hub logs every request to `$TMPDIR/lupa/hub.log`. Set `LUPA_DEBUG=1` for bridge events.
