@@ -59,11 +59,11 @@ text #15:1 312×28 w:fill; h:hug; font:$Heading/H3; color:$text/primary; text-al
 
 ## The codebase's own tokens, icons and components
 
-`lupa design` scans the folder it runs in (or `--project DIR`; `--project none` turns this off). It reads CSS, SCSS and Less variables, Tailwind v4 `@theme` blocks, SVG files, the icon libraries in `package.json` and `mix.exs`, component files (`.tsx`, `.jsx`, `.vue`, `.svelte`, `.astro`, and Phoenix components in `.ex`) and CSS class names. It skips `node_modules`, build output, hidden folders and the assets folder.
+`lupa design` scans the folder it runs in (or `--project DIR`; `--project none` turns this off). It reads CSS, SCSS and Less variables, Tailwind themes (v4 `@theme` blocks, v3 `tailwind.config.*` read as text, never run), SVG files, the icon libraries in `package.json` and `mix.exs`, component files (`.tsx`, `.jsx`, `.vue`, `.svelte`, `.astro`, and Phoenix components in `.ex`) and CSS class names. It skips `node_modules`, build output, hidden folders and the assets folder.
 
 - `$Paper = #ffffff → var(--color-bg)`: the project's variable with that value. Aliases (`--color-bg: var(--white)`) come first. A `project colors for values above:` list does the same for raw colours in the tree. Fonts get it in the header.
 - `T4 = Inter 400 14/135%≈19 → .t-paragraph (styles/base.css)`: a class that sets only text properties (font, line-height, letter-spacing, text-transform, colour) with the same family, weight, size, line height, letter spacing and case.
-- In a Tailwind v4 project, variables declared in `@theme` (and in plugin theme blocks such as daisyUI's) print as the utilities they make, ahead of other names, and Tailwind's default theme counts unless the project resets it (`--color-*: initial`):
+- In a Tailwind project, the theme (v4 variables declared in `@theme` and in plugin theme blocks such as daisyUI's, or v3 colours, fonts and text sizes in `tailwind.config.*`) prints as the utilities they make, ahead of other names, and Tailwind's default theme counts unless the project resets it (`--color-*: initial` in v4, a `theme.colors` without `extend` in v3):
   - `#dddddd → *-grey-200`: use `bg-grey-200`, `text-grey-200`, `border-grey-200` and so on.
   - `fonts: Geist 400/500 → font-sans`.
   - `T4 = Geist 500 14/20 → text-sm font-medium leading-[20px]`: the theme's text size of that size, plus the classes for what differs from it (weight, line height, tracking, case).

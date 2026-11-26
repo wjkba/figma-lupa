@@ -10,6 +10,7 @@ import { promisify } from "node:util";
 import type { ProjectHints } from "../model/render";
 import { phoenixComponents, reactComponents } from "./code-components";
 import { codeIcons, iconLibraries, type CodeIcon, type IconLibrary } from "./icons";
+import { tailwindConfigTheme, tailwindV3Defaults } from "./tailwind-config";
 import { TAILWIND_THEME } from "./tailwind-theme";
 
 export interface ProjectIndex {
@@ -28,7 +29,7 @@ export interface ProjectIndex {
   textStyles: TextStyle[];
   /** Icon libraries the project uses (Lucide, Heroicons), loaded when an icon is matched. */
   iconLibs?: IconLibrary[];
-  /** Tailwind v4 theme: text sizes and the names of font weights and tracking, for utility classes. */
+  /** Tailwind theme (v4 `@theme`, v3 config): text sizes and the names of font weights and tracking, for utility classes. */
   tailwind?: TailwindTheme;
   /** Set when the scan stopped before reading the whole project, so a missing match proves nothing. */
   incomplete?: string;
@@ -86,6 +87,7 @@ export async function scanProject(root: string, exclude: string[] = [], maxEntri
   const comps: string[] = [];
   const manifests: string[] = [];
   const elixir: string[] = [];
+  const twConfigs: string[] = [];
   const shown = (p: string) => path.relative(process.cwd(), p).split(path.sep).join("/");
   let incomplete: string | undefined;
   const sort = (p: string) => {
@@ -95,6 +97,7 @@ export async function scanProject(root: string, exclude: string[] = [], maxEntri
     else if (COMPONENT_FILE.test(name)) comps.push(p);
     else if (name === "package.json" || name === "mix.exs") manifests.push(p);
     else if (name.endsWith(".ex")) elixir.push(p);
+    else if (/^tailwind\.config\.(js|cjs|mjs|ts)$/.test(name)) twConfigs.push(p);
   };
   const skipped = (p: string) => skip.some((s) => p === s || p.startsWith(s + path.sep));
 
@@ -152,7 +155,8 @@ export async function scanProject(root: string, exclude: string[] = [], maxEntri
     const css = await readText(f, 1_000_000);
     if (!css) continue;
     const text = css.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
-    if (/@import\s+(?:url\(\s*)?["']tailwindcss(?:\/[^"']*)?["']|@theme\b/.test(text)) tailwind = true;
+    // v4 imports "tailwindcss" or its .css parts; v3's "tailwindcss/base" and the like don't count.
+    if (/@import\s+(?:url\(\s*)?["']tailwindcss(?:\/[\w-]+\.css)?["']|@theme\b/.test(text)) tailwind = true;
     for (const block of themeBlocks(text)) {
       for (const m of block.matchAll(/(?<=(?:^|[{;])\s*)(--[\w-]+)\s*:/g)) theme.add(m[1]!);
       for (const m of block.matchAll(/(--[\w-]*)\*\s*:\s*initial/g)) resets.push(m[1]!);
@@ -213,6 +217,29 @@ export async function scanProject(root: string, exclude: string[] = [], maxEntri
     }
     return { v, alias };
   };
+  // Tailwind v3: the theme in tailwind.config.*, read as text, with v3's defaults unless the config replaces a key.
+  if (twConfigs.length) {
+    const channel = (name: string) => resolve(vars.get(name) ?? "").v || undefined;
+    const replaced = new Set<string>();
+    const own: [string, string][] = [];
+    for (const f of twConfigs.slice(0, 8)) {
+      const src = await readText(f, 200_000);
+      if (!src) continue;
+      const c = tailwindConfigTheme(src, channel);
+      c.replaced.forEach((p) => replaced.add(p));
+      own.push(...c.vars);
+    }
+    const add = (k: string, v: string, isDefault: boolean) => {
+      if (vars.has(k)) return;
+      vars.set(k, v);
+      theme.add(k);
+      if (isDefault) defaults.add(k);
+    };
+    for (const [k, v] of own) add(k, v, false);
+    // `@theme` takes over from a config that only a v4 project's `@config` still points at.
+    if (!tailwind) for (const [k, v] of tailwindV3Defaults(replaced)) add(k, v, true);
+    tailwind = true;
+  }
   // Order of the names printed for a value: the project's Tailwind utilities, then aliases
   // (--color-bg: var(--white) is the name to use), then plain definitions, then Tailwind's defaults.
   const ranked: { name: string; v: string; rank: number }[] = [];

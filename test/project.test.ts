@@ -72,6 +72,69 @@ describe("project index", () => {
     expect(textRefs(p, "Inter 600 14/20")).toEqual(["text-sm font-semibold"]);
   });
 
+  it("reads a Tailwind v3 config as text: nested colours, shadcn variables, font sizes", async () => {
+    const root = await project({
+      "assets/tailwind.config.js": `const colors = require('tailwindcss/colors')
+        module.exports = {
+          content: ['./src/**/*.tsx'],
+          theme: {
+            extend: {
+              colors: {
+                // brand palette
+                brand: { DEFAULT: '#27C863', 50: '#f0fdf4', "dark": 'rgb(10 20 30)' },
+                slate: colors.slate,
+                accent: colors.blue[500],
+                primary: 'hsl(var(--primary))',
+                ring: 'rgb(var(--ring) / <alpha-value>)',
+                skipped: withOpacity('--x'),
+              },
+              fontFamily: { display: ['"Geist"', 'system-ui', 'sans-serif'], body: 'Inter, sans-serif' },
+              fontSize: {
+                caps: ['11px', { lineHeight: '13px', letterSpacing: '0.05em', fontWeight: '600' }],
+                body: ['14px', '20px'],
+              },
+            },
+          },
+        }`,
+      "src/globals.css": `@tailwind base;
+        :root { --primary: 222.2 47.4% 11.2%; --ring: 34 197 94; }
+        .dark { --primary: 210 40% 98%; }`,
+    });
+    const idx = (await scanProject(root))!;
+    expect(colorRefs(idx, "#27c863")).toEqual(["*-brand"]);
+    expect(colorRefs(idx, "#f0fdf4")).toEqual(["*-brand-50", "*-green-50"]);
+    expect(colorRefs(idx, "#0a141e")).toEqual(["*-brand-dark"]);
+    expect(colorRefs(idx, "#64748b")).toEqual(["*-slate-500"]);
+    expect(colorRefs(idx, "#3b82f6")).toEqual(["*-accent", "*-blue-500"]);
+    expect(colorRefs(idx, "#0f172a")).toEqual(["*-slate-900", "*-primary", "hsl(var(--primary))"]);
+    expect(colorRefs(idx, "#22c55e")).toEqual(["*-ring", "*-green-500"]);
+    expect(fontRefs(idx, "Geist")).toEqual(["font-display"]);
+    expect(fontRefs(idx, "Inter")).toEqual(["font-body"]);
+    expect(textRefs(idx, "Geist 400 14/20")).toEqual(["text-body"]);
+    expect(textRefs(idx, "Geist 600 11/13 ls:0.55px uppercase")).toEqual(["text-caps uppercase"]);
+    expect(textRefs(idx, "Geist 500 14/17")).toEqual(["text-body font-medium leading-[17px]"]);
+    // Tailwind v3's defaults stay.
+    expect(textRefs(idx, "Inter 400 16/24")).toEqual(["text-base"]);
+  });
+
+  it("drops Tailwind v3 defaults a config replaces outright", async () => {
+    const root = await project({
+      "tailwind.config.ts": `import type { Config } from 'tailwindcss'
+        const config: Config = {
+          theme: { colors: { ink: '#111111', white: '#ffffff' }, fontSize: { tiny: ['10px', '12px'] } },
+        } satisfies Config
+        export default config`,
+    });
+    const idx = (await scanProject(root))!;
+    expect(colorRefs(idx, "#111111")).toEqual(["*-ink"]);
+    expect(colorRefs(idx, "#ffffff")).toEqual(["*-white"]);
+    expect(colorRefs(idx, "#ef4444")).toEqual([]);
+    expect(textRefs(idx, "Inter 400 10/12")).toEqual(["text-tiny"]);
+    expect(textRefs(idx, "Inter 400 14/20")).toEqual([]);
+    // Font weights and families are separate keys: still Tailwind's.
+    expect(fontRefs(idx, "ui-sans-serif")).toEqual(["font-sans"]);
+  });
+
   it("maps typography to classes that only set text properties", async () => {
     const root = await project({
       "base.css": `:root { --font-text: "Brand Text", sans-serif; }
