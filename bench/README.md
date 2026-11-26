@@ -27,6 +27,21 @@ An agent (Claude Opus 5.5 through `claude -p`) builds one Figma frame as static 
 
 ¹ This run predates `lupa design -d … --screenshot`. That single call cut Lupa's card-grid runs from 17–18 turns to 10.
 
+**In an existing project:** a small HTML/CSS project with tokens, text-style classes, components and icons (`SEED`). The agent adds a page with a file grid and an expandable list, builds the list row once from its two-state component set, and writes a page that shows the set. One run per tool, two for Lupa.
+
+| | Lupa | Official Figma MCP | Framelink |
+|---|---|---|---|
+| Pixel mismatch, page | 2.09% (1.96–2.23%) | 2.67% | **1.95%** |
+| Pixel mismatch, component set | **3.02%** | 12.86% | **3.02%** |
+| Text layers within 1 px vertically | 90% (85–95%) | 68% | **93%** |
+| Colour literals in new code | **1** | 3 | 14 |
+| Project tokens used (of 27) | 18 | 20 | 19 |
+| New SVG files | **2–3** | 10 | 7 |
+| Context added | **59k** | 105k | 64k |
+| Text returned by Figma tools | **29k chars** | 99k | 47k |
+| Turns | 28 (24–33) | 57 | **27** |
+| Wall time | 278 s (265–292 s) | 391 s | **272 s** |
+
 **What this shows:**
 - **Quality.** On the card grid, Lupa, the official MCP and figwright produce the same result. Framelink's layout drifted in 2 of 3 runs. In the worst one each card row came out about 1.5 px too tall, so the last row was 6 px off. On the table page, figwright placed two thirds of the text at the wrong height.
 - **Consistency.** All 6 card-grid runs of the current Lupa version rendered pixel-identically.
@@ -35,6 +50,7 @@ An agent (Claude Opus 5.5 through `claude -p`) builds one Figma frame as static 
   - figwright's node tree went over its own result limit, so it took 8–15 calls.
 - **Read-only.** The agent using the official MCP tried its write tools (`create_session`, `use_figma`) in every run. Only the benchmark's allow-list stopped them. Lupa has no write operations.
 - **Visual check.** Agents with `lupa compare` compared once, saw a match and stopped. With `compare` denied, Lupa scored the same.
+- **Reuse in an existing project.** Lupa prints the project's own variable next to each design colour and points at icons the project already has. New code kept 1 colour literal (3 and 14 with the other tools), and the agent wrote 2–3 new SVG files instead of 7–10. Framelink was as fast. Its page score is ahead because one Lupa run let fixed-height cards shrink by 0.3 px a row.
 
 ## Method
 

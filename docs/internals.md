@@ -8,6 +8,10 @@
   - Percent letter-spacing becomes `em`, and `AUTO` line-height becomes `normal`.
   - Per-side stroke weights, stroke alignment and corner smoothing are kept, and so are image crop, tile and filter values.
 - **Real layout semantics.** Auto layout maps to row, col or grid with gap, padding, alignment, wrap and fill/hug sizing. Free-positioned layers get CSS `left/top` computed from the unrotated box, plus their constraints and rotation.
+- **Boxes as CSS sees them.**
+  - Padding and positions count from inside an inside border, as under `box-sizing: border-box`, because Figma draws inside strokes without moving the content.
+  - A fixed box smaller than its auto-layout content says so (`h:fixed(content 40)`), because CSS would grow it to fit.
+  - Line heights carry what Figma renders (`14/normal≈17`, `14/135%≈19`).
 - **Tokens are names.** Variables and styles appear as `$name`, with their value and code syntax (`var(--…)`) in the table, so the agent can map them onto the codebase's tokens.
 - **Components like code.**
   - A component used twice or more is printed once, with its property API.
@@ -17,6 +21,16 @@
   - Default layer names are dropped, and icons collapse to one `svg` line.
   - Identical or alternating siblings fold into one pattern plus their content.
   - Large frames are spent breadth-first, so the agent sees the whole structure first.
+
+## Pointing at the codebase
+
+`lupa design` and `lupa assets` read the project they run in (the current folder, or `--project DIR`) on the local machine. Nothing is sent anywhere. The scan reads:
+- CSS custom properties and SCSS and Less variables, with aliases (`--color-bg: var(--white)`) listed first;
+- classes that set only text properties, matched to the design's typography;
+- class names and component files (`.tsx`, `.jsx`, `.vue`, `.svelte`, `.astro`), matched to component names;
+- SVG files, compared by drawing, so colour, stroke width, size and path syntax don't matter.
+
+It skips hidden folders, dependencies, build output and the assets folder Lupa writes to. It doesn't run from the home folder or the filesystem root, and it stops after 30,000 entries or 2 s.
 
 The agent gets the short format legend once: from the skill, from `lupa format`, or as MCP server instructions. That keeps each output small.
 
@@ -43,7 +57,8 @@ Figma (plugin sandbox)          plugin UI iframe        Lupa processes
   - The socket listens on loopback only.
   - Connections that send an `Origin` must come from Figma (`null` or `*.figma.com`) and may only act as the plugin. Connections without one (Node) may only act as peers. A web page you visit cannot drive Lupa.
   - The protocol has no write operations.
-- **Screenshots when Figma is hidden.** Figma stops PNG exports while its window isn't rendered, but snapshots and SVG exports keep working. If a PNG doesn't arrive within 10 s (`LUPA_RASTER_WAIT_MS`), `screenshot` and `compare` render the SVG export in Chromium and say so.
+- **Screenshots when Figma is hidden.** Figma stops PNG exports while its window isn't rendered, but snapshots and SVG exports keep working. If a PNG doesn't arrive in time, `screenshot` and `compare` render the SVG export in Chromium and say so. The wait is 10 s, or 2.5 s when the plugin reports that Figma draws no frames (`LUPA_RASTER_WAIT_MS` overrides both).
+- **`compare` on `file://` pages.** Chromium blocks CSS masks, ES modules and `fetch()` on `file://`. For the render, `compare` therefore serves the page's folder on a loopback port, or the current folder when the page is inside it.
 
 ## Development
 

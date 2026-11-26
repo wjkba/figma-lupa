@@ -12,6 +12,7 @@ lupa design "<figma link>" -d src/assets --screenshot
 
 - **A compact tree of the frame.** It holds the layout as flex/grid, exact sizes and CSS values, design tokens by name, and each repeated component once, with per-instance overrides.
 - **The frame's icons and images**, written to `src/assets`, with each file named on its layer.
+- **Your codebase's own names.** Run in your project, it puts the project's variable or class next to each colour, font and text style (`#ffffff → var(--color-bg)`). It also says where a component already exists, and points icons the project already has at their files instead of writing copies.
 - **A screenshot** for the agent to look at.
 
 After building, `lupa compare` renders the page, diffs it against Figma and names the Figma layers where they differ.
@@ -32,7 +33,20 @@ In the benchmark an agent (Claude Opus 5.5) builds a Figma screen as HTML/CSS, r
 - **Against Framelink:** just as lean, without its layout drift. In 2 of 3 Framelink runs the grid rows ended up several pixels off.
 - **Consistency:** all 6 runs of the current Lupa version rendered pixel-identically.
 
-A second screen (a table page) gave the same picture. For the method, both screens and how to re-run it, see [bench/README.md](bench/README.md).
+A second screen (a table page) gave the same picture.
+
+**In an existing project**, the agent adds a page and a two-state component to a small HTML/CSS project that has its own tokens, components and icons. One run per tool, two for Lupa:
+
+| | **Lupa** | Official Figma MCP | Framelink |
+|---|---|---|---|
+| Pixel mismatch, page / component | 2.09% / **3.02%** | 2.67% / 12.86% | **1.95%** / **3.02%** |
+| Text layers within 1 px vertically | 90% | 68% | **93%** |
+| Hard-coded colours left in new code | **1** | 3 | 14 |
+| New SVG files | **2–3** | 10 | 7 |
+| Context added | **59k tokens** | 105k | 64k |
+| Agent turns | 28 | 57 | **27** |
+
+Lupa names the project's variable for each design colour and points at the icons the project already has, so the agent writes almost no literal colours and few duplicate icons. For the method, the screens and how to re-run it, see [bench/README.md](bench/README.md).
 
 ## What the agent reads
 
@@ -101,6 +115,8 @@ mkdir -p ~/.claude/skills && cp -r skills/figma-implement ~/.claude/skills/
 2. Select a frame or copy its link.
 3. Ask Claude, for example: "Implement the selected Figma frame in `src/components/ProductCard.tsx` with our Tailwind tokens."
 
+Start Claude in your project's root folder. `lupa design` then reads the project's own colour and font variables, text style classes, components and icons, and points the design at them. Use `--project DIR` for another folder, or `--project none` to turn this off.
+
 The first `lupa` command starts a background hub for the plugin to connect to. It exits after an hour without requests. Several Claude sessions and several open Figma files can share it.
 
 ## Commands
@@ -109,10 +125,10 @@ A target is a Figma URL (in quotes), node ids like `12:34`, or nothing for the c
 
 | Command | What it does |
 |---|---|
-| `lupa design [target]` | The tree above, within a token budget (`--budget`, default 8000). Cut subtrees name the id to fetch next. `-d DIR` also writes the assets and puts their paths on the layers. `--screenshot` adds a PNG. |
+| `lupa design [target]` | The tree above, within a token budget (`--budget`, default 8000). Cut subtrees name the id to fetch next. `-d DIR` also writes the assets and puts their paths on the layers. `--screenshot` adds a PNG. `--project DIR` picks the codebase to point at (default: the current folder). |
 | `lupa screenshot [target]` | PNG at up to 2×, sized for vision models and tiled when tall. |
 | `lupa assets [target] -d DIR` | Icons as SVG and images as their original files, deduplicated. Use `--current-color` for monochrome icons. |
-| `lupa compare [target] --url <page> --selector <css>` | Renders your page at the design's width and diffs it against Figma. Prints the mismatch and the differing regions by Figma layer, and writes a design / page / diff image. `--image <png>` compares a screenshot instead. |
+| `lupa compare [target] --url <page> --selector <css>` | Renders your page at the design's width and diffs it against Figma. Prints the mismatch and the differing regions by Figma layer, and writes a design / page / diff image. A `file://` page is served over local HTTP, so a static page needs no server. `--image <png>` compares a screenshot instead. |
 | `lupa tokens` | Variables (all modes) and styles, as a list, CSS or JSON. |
 | `lupa outline`, `lupa find <query>` | Pages and frames, and search by layer name (add `--text` to search text content). |
 | `lupa css <target>` | Figma's own Dev Mode CSS, as a cross-check. |
@@ -130,3 +146,7 @@ A target is a Figma URL (in quotes), node ids like `12:34`, or nothing for the c
 - [docs/internals.md](docs/internals.md): how the output stays faithful, the architecture, security, development.
 - [docs/landscape.md](docs/landscape.md): other Figma tools and why Lupa is built this way.
 - [bench/README.md](bench/README.md): the benchmark.
+
+## License
+
+GPL-3.0-or-later. See [LICENSE](LICENSE).

@@ -13,6 +13,7 @@ Researched in November 2026. This covers what exists for reading Figma designs i
 | Components | Defined once, instances as overrides diffed by layer id | Code Connect mapping | Component ids | Component name only |
 | Big frames | Breadth-first token budget with expand markers; repeat folding | Large outputs on big frames | Whole tree | Depth + node cap |
 | Visual check | Screenshot tiles for vision + pixel diff of your page, mapped to layers | Screenshot | Image download | Screenshot |
+| Your codebase | Points colours, fonts, text styles, components and icons at the project's own | Code Connect, set up per component | — | — |
 | Writes to Figma | Never | No | No | Yes (has write tools) |
 
 ## Existing tools
@@ -56,7 +57,8 @@ Verdict: the direction (plugin data → server-side normalization → compact te
 6. **Exact values.** Gradients are converted analytically from the transform (verified pixel by pixel in tests). Blur is halved, letter-spacing converted, and per-side borders, stroke alignment, corner smoothing, image crop and filters are kept.
 7. **Close the loop visually.** Screenshots are sized for vision models and tiled. `compare_screenshot` renders Figma at the implementation's width, diffs the two, and names the Figma layers under each differing region.
 8. **CLI first, MCP optional.** Agents with a shell use the `lupa` command and a skill. Nothing sits in the context until Figma work starts, output can go to files, and humans can run the same commands. The MCP server shares the same implementation for clients without a shell.
-9. **Read-only by construction.** The protocol has no write methods. The socket is loopback-only, with an origin policy: browser origins other than Figma are rejected, and only Figma origins can act as the plugin.
+9. **Point at the codebase.** Run in a project, Lupa scans it locally for colour and font variables, text style classes, components and icons. It prints the project's names next to the design's values, so the agent reuses what exists instead of adding copies. It needs no mapping set up in Figma.
+10. **Read-only by construction.** The protocol has no write methods. The socket is loopback-only, with an origin policy: browser origins other than Figma are rejected, and only Figma origins can act as the plugin.
 
 ## Measurements
 
