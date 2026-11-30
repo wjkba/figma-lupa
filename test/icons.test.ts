@@ -45,6 +45,34 @@ describe("icon libraries", () => {
     expect(await matchLibraryIcon(libs, plus)).toBeUndefined();
   });
 
+  it("finds react-icons from the sets the code imports, and not a solid shape for a stroked line", async () => {
+    const gen = (name: string, tree: object) => `export function ${name} (props) {\n  return GenIcon(${JSON.stringify(tree)})(props);\n};\n`;
+    const heart = "M21 8.25c0-2.485-2.099-4.5-4.688-4.5-1.935 0-3.597 1.126-4.312 2.733-.715-1.607-2.377-2.733-4.313-2.733C5.1 3.75 3 5.765 3 8.25c0 7.22 9 12 9 12s9-4.78 9-12Z";
+    const stroke = { viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: "2", strokeLinecap: "round", strokeLinejoin: "round" };
+    const root = await project({
+      "package.json": JSON.stringify({ dependencies: { "react-icons": "^5.5.0", react: "^19.0.0" } }),
+      "src/App.tsx": `import { LuMail } from "react-icons/lu";\nimport { PiHeartFill } from "react-icons/pi";\nexport function App() { return <><LuMail /><PiHeartFill /></>; }\n`,
+      "node_modules/react-icons/lu/index.mjs": gen("LuMail", {
+        tag: "svg",
+        attr: stroke,
+        child: [
+          { tag: "rect", attr: { width: "20", height: "16", x: "2", y: "4", rx: "2" }, child: [] },
+          { tag: "path", attr: { d: "m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" }, child: [] },
+        ],
+      }),
+      "node_modules/react-icons/pi/index.mjs": gen("PiHeartFill", { tag: "svg", attr: { viewBox: "0 0 24 24" }, child: [{ tag: "path", attr: { d: heart }, child: [] }] }),
+      // Installed but not imported: not loaded.
+      "node_modules/react-icons/fa/index.mjs": gen("FaMail", { tag: "svg", attr: { viewBox: "0 0 24 24" }, child: [] }),
+    });
+    const libs = (await scanProject(root))?.iconLibs ?? [];
+    expect(libs.map((l) => l.name)).toEqual(["react-icons/lu", "react-icons/pi"]);
+    const mail = `<svg width="20" height="20" viewBox="0 0 20 20" fill="none"><rect x="1.667" y="3.333" width="16.667" height="13.333" rx="1.667" stroke="#000" stroke-width="1.667"/><path d="M18.333 5.833 10.858 10.583a1.617 1.617 0 0 1-1.716 0L1.667 5.833" stroke="#000" stroke-width="1.667"/></svg>`;
+    expect((await matchLibraryIcon(libs, mail, "mail"))?.usage).toBe("<LuMail /> from react-icons/lu");
+    // An outline heart is not the solid one, though their edges coincide.
+    const outlineHeart = `<svg viewBox="0 0 24 24" fill="none"><path d="${heart}" stroke="#000" stroke-width="1.5"/></svg>`;
+    expect(await matchLibraryIcon(libs, outlineHeart)).toBeUndefined();
+  });
+
   it("finds Heroicons in a Phoenix project as hero- classes", async () => {
     const x = "M6 18 18 6M6 6l12 12";
     const root = await project({

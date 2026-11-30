@@ -286,6 +286,7 @@ export async function scanProject(root: string, exclude: string[] = [], maxEntri
   }
 
   const ownIcons: CodeIcon[] = [];
+  const reactIconSets = new Set<string>();
   for (const [k, f] of comps.entries()) {
     let stem = path.basename(f).replace(/\.[^.]+$/, "");
     if (/^index$/i.test(stem)) stem = path.basename(path.dirname(f));
@@ -294,6 +295,7 @@ export async function scanProject(root: string, exclude: string[] = [], maxEntri
     const text = /\.(tsx|jsx)$/i.test(f) && k < MAX_CODE ? await readText(f, 200_000) : undefined;
     const found = text ? reactComponents(text) : [];
     if (text) ownIcons.push(...codeIcons(text, shown(f)));
+    for (const m of text?.matchAll(/from\s+["']react-icons\/(\w+)["']/g) ?? []) reactIconSets.add(m[1]!);
     for (const c of found) add(idx.components, slug(c.name), `${c.api} (${shown(f)})`);
     if (!found.some((c) => slug(c.name) === slug(stem)) && !NOT_COMPONENT.test(stem)) add(idx.components, slug(stem), shown(f));
   }
@@ -309,7 +311,7 @@ export async function scanProject(root: string, exclude: string[] = [], maxEntri
   const rank = (ref: string) => (/components?[/\\]ui[/\\]|core_components|_ui[/\\]|[/\\]components[/\\]/.test(ref) ? 0 : /mail|email|stories|example/i.test(ref) ? 2 : 1);
   for (const list of idx.components.values()) list.sort((a, b) => rank(a) - rank(b));
 
-  const libs = await iconLibraries(root, manifests, ownIcons).catch(() => []);
+  const libs = await iconLibraries(root, manifests, ownIcons, reactIconSets).catch(() => []);
   if (libs.length) idx.iconLibs = libs;
 
   if (svgs.length > MAX_SVGS) incomplete ??= `read only the first ${MAX_SVGS} of ${svgs.length} SVG files`;

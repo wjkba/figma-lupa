@@ -1,5 +1,5 @@
 /**
- * Icon libraries a project uses (Lucide, Heroicons, in React and in Phoenix) and a drawing
+ * Icon libraries a project uses (Lucide, Heroicons, react-icons, in React and in Phoenix) and a drawing
  * matcher that finds the library icon a Figma SVG shows, so the agent uses the library's
  * component instead of a copied SVG file.
  */
@@ -33,6 +33,8 @@ interface Points {
   box: [number, number, number, number];
   /** Whether the shapes are stroked lines, filled outlines, or both. */
   kind: "stroke" | "fill" | "mixed";
+  /** Total length of the lines, in the same units as `xy`. */
+  len: number;
 }
 
 /* ------------------------------------------------------------------ */
@@ -126,6 +128,37 @@ async function heroReact(pkgDir: string): Promise<LibraryIcon[]> {
   return out;
 }
 
+type GenNode = { tag: string; attr?: Record<string, string>; child?: GenNode[] };
+
+/** A react-icons tree as SVG markup; camelCase props become attributes. */
+function genSvg(n: GenNode): string {
+  const attrs = Object.entries(n.attr ?? {})
+    .map(([k, v]) => `${k === "viewBox" ? k : k.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}="${String(v).replace(/"/g, "&quot;")}"`)
+    .join(" ");
+  return `<${n.tag} ${attrs}>${(n.child ?? []).map(genSvg).join("")}</${n.tag}>`;
+}
+
+/**
+ * One react-icons set (`react-icons/lu`): `export function LuMail (props) { return GenIcon({…})(props) }`.
+ * GenIcon fills with currentColor; its default stroke has width 0, so only a set's own stroke counts.
+ */
+async function reactIcons(pkgDir: string, set: string): Promise<LibraryIcon[]> {
+  const out: LibraryIcon[] = [];
+  const js = await readFile(path.join(pkgDir, set, "index.mjs"), "utf8").catch(() => "");
+  for (const m of js.matchAll(/export function (\w+) \(props\) \{\s*return GenIcon\((\{.*\})\)\(props\)/g)) {
+    let tree: GenNode;
+    try {
+      tree = JSON.parse(m[2]!) as GenNode;
+    } catch {
+      continue;
+    }
+    const points = pointsOf(genSvg({ ...tree, attr: { fill: "currentColor", ...tree.attr } }));
+    const comp = m[1]!;
+    if (points) out.push({ usage: `<${comp} /> from react-icons/${set}`, name: kebab(comp.replace(/^[A-Z][a-z]*/, "")), points });
+  }
+  return out;
+}
+
 /** Heroicons SVG folders (`optimized/` in the mix dependency, the npm package's root) as Phoenix `hero-` classes. */
 async function heroPhoenix(base: string): Promise<LibraryIcon[]> {
   const out: LibraryIcon[] = [];
@@ -208,13 +241,14 @@ async function bannedImports(root: string, pkgs: string[]): Promise<Set<string>>
   return out;
 }
 
-const ICON_PACKAGES = ["lucide-react", "lucide-vue-next", "@heroicons/react", "heroicons", "lucide-static"];
+const ICON_PACKAGES = ["lucide-react", "lucide-vue-next", "@heroicons/react", "heroicons", "lucide-static", "react-icons"];
 
 /**
  * The icon libraries the project declares (package.json files, mix.exs) and has installed.
+ * Of react-icons, only the sets the code imports (`reactIconSets`: "lu", "fa6"…).
  * Nothing is read until a library's `load` is called.
  */
-export async function iconLibraries(root: string, manifests: string[], own: CodeIcon[] = []): Promise<IconLibrary[]> {
+export async function iconLibraries(root: string, manifests: string[], own: CodeIcon[] = [], reactIconSets: Iterable<string> = []): Promise<IconLibrary[]> {
   const libs = new Map<string, IconLibrary>();
   // The project's own icon components come first: a match there beats a library's.
   if (own.length) {
@@ -262,6 +296,10 @@ export async function iconLibraries(root: string, manifests: string[], own: Code
       else if (pkg === "heroicons" && phoenix) add("heroicons (Phoenix)", () => heroPhoenix(at));
       else if (pkg === "lucide-static") {
         add(pkg, () => svgFolder(path.join(at, "icons"), (n) => `lucide-static/icons/${n}.svg`));
+      } else if (pkg === "react-icons") {
+        for (const set of reactIconSets) {
+          if (/^[a-z0-9]+$/.test(set) && (await exists(path.join(at, set, "index.mjs")))) add(`react-icons/${set}`, () => reactIcons(at, set));
+        }
       }
     }
   }
@@ -314,7 +352,7 @@ function fitted(p: Points): Points {
   const cx = (x0 + x1) / 2;
   const cy = (y0 + y1) / 2;
   const xy = p.xy.map((v, i) => (v - (i % 2 ? cy : cx)) / size + 0.5);
-  f = { xy, box: [(x0 - cx) / size + 0.5, (y0 - cy) / size + 0.5, (x1 - cx) / size + 0.5, (y1 - cy) / size + 0.5], kind: p.kind };
+  f = { xy, box: [(x0 - cx) / size + 0.5, (y0 - cy) / size + 0.5, (x1 - cx) / size + 0.5, (y1 - cy) / size + 0.5], kind: p.kind, len: p.len / size };
   fits.set(p, f);
   return f;
 }
@@ -322,6 +360,7 @@ function fitted(p: Points): Points {
 const MAX_OFFSET = 0.09; // half of a stroke up to ~4.3 px at 24 px
 const SAME_KIND_OFFSET = 0.02; // two stroked (or two filled) drawings share their lines
 const SPREAD = 0.025; // ~0.6 px at 24 px
+const MIN_OUTLINE_RATIO = 1.3; // an outlined stroke runs along both sides of its line
 
 /**
  * How well two point sets match (lower is better), or undefined when they draw different things.
@@ -340,6 +379,15 @@ export function compare(a: Points, b: Points, beat = Infinity): number | undefin
   // Only an outlined stroke against a stroked line sits half a stroke away; otherwise an offset is a different drawing.
   const maxOffset = a.kind === b.kind && a.kind !== "mixed" ? SAME_KIND_OFFSET : MAX_OFFSET;
   if (offset > maxOffset || spread > SPREAD) return undefined;
+  const designStroke = a.kind === "stroke" && b.kind === "fill";
+  if (designStroke || (a.kind === "fill" && b.kind === "stroke")) {
+    const [fill, line] = designStroke ? [b, a] : [a, b];
+    // A stroke outlined runs along both sides of its line, about twice its length; a solid shape with the same contour does not.
+    if (fill.len < line.len * MIN_OUTLINE_RATIO) return undefined;
+    // `a` is the design. A stroke there against a filled library icon must also sit half a stroke from all of it, not
+    // merely be covered by a thick drawing. (Figma's own outlines, the other way round, cross their line at joins.)
+    if (designStroke && Float64Array.from(d1).sort()[Math.floor(d1.length * 0.15)]! < offset * 0.8) return undefined;
+  }
   const score = spread + offset / 4;
   return score < beat + 0.01 ? score : undefined;
 }
@@ -432,7 +480,7 @@ export function pointsOf(svg: string): Points | undefined {
     box[2] = Math.max(box[2], x);
     box[3] = Math.max(box[3], y);
   }
-  return { xy, box, kind: stroked && filled ? "mixed" : stroked ? "stroke" : "fill" };
+  return { xy, box, kind: stroked && filled ? "mixed" : stroked ? "stroke" : "fill", len: len / size };
 }
 
 function attrs(tag: string): Record<string, string> {
