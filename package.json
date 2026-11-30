@@ -6,11 +6,11 @@
   "license": "GPL-3.0-or-later",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/wjkba/lupa.git"
+    "url": "git+https://github.com/wjkba/figma-lupa.git"
   },
-  "homepage": "https://github.com/wjkba/lupa#readme",
+  "homepage": "https://github.com/wjkba/figma-lupa#readme",
   "bugs": {
-    "url": "https://github.com/wjkba/lupa/issues"
+    "url": "https://github.com/wjkba/figma-lupa/issues"
   },
   "bin": {
     "lupa": "dist/cli.js"
