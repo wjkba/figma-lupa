@@ -1,6 +1,6 @@
 {
   "name": "Lupa (read-only design reader)",
-  "id": "1709888391249634487",
+  "id": "1709889844348918975",
   "api": "1.0.0",
   "main": "dist/code.js",
   "ui": "dist/ui.html",
