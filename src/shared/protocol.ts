@@ -9,14 +9,6 @@
 import type { RawSnapshot } from "./raw";
 
 export const PROTOCOL_VERSION = 1;
-/**
- * The oldest plugin this Lupa works with. Figma updates the published plugin on its own schedule,
- * so the plugin and the CLI are released separately: raise this only when the CLI starts to rely
- * on something a plugin release added, and bump PROTOCOL_VERSION only for a breaking change.
- */
-export const MIN_PLUGIN_VERSION = "0.3.0";
-/** The plugin's page in Figma Community. */
-export const PLUGIN_URL = "https://www.figma.com/community/plugin/1709889844348918975/lupa";
 export const DEFAULT_PORT = 38451;
 
 /** What a connected plugin tells the hub about itself. */
@@ -24,7 +16,7 @@ export interface PluginInfo {
   /** Hub-assigned connection id. */
   conn: string;
   fileName: string;
-  /** Only plugins up to 0.3 send it: Figma gives it to private plugins, not to published ones. */
+  /** Only plugins up to 0.3 send it. */
   fileKey?: string;
   pageId: string;
   pageName: string;

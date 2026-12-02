@@ -10,7 +10,6 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { SERVER_VERSION } from "./bridge/hub";
-import { PLUGIN_URL } from "./shared/protocol";
 
 export const PACKAGE_NAME = "figma-lupa";
 const SKILL = "figma-implement";
@@ -174,15 +173,15 @@ export async function setup(o: SetupOptions): Promise<string> {
     }
   }
 
-  lines.push(`→ Figma plugin: install it once from Figma Community: ${PLUGIN_URL}`);
   const manifest = path.join(root, "plugin", "manifest.json");
   if (existsSync(path.join(root, "plugin", "dist", "code.js"))) {
     lines.push(
-      `  ${isCheckout(root) ? "To run this checkout's plugin" : "If your organisation blocks Community plugins"}: Plugins → Development → Import plugin from manifest…, then pick`,
+      "✓ Figma plugin: import it once. In Figma: Plugins → Development → Import plugin from manifest…, then pick",
       `    ${manifest}`,
+      "  Updates replace the files at this path, so you never import it again. After an update, run the plugin again.",
     );
-  } else if (isCheckout(root)) {
-    lines.push(`✗ This checkout's plugin is not built (${path.dirname(manifest)}/dist is missing). Run npm run build in ${root}.`);
+  } else {
+    lines.push(`✗ Figma plugin: ${path.dirname(manifest)}/dist is missing. Run npm run build in ${root}.`);
   }
 
   try {
@@ -235,7 +234,7 @@ export async function update(latest = fetchLatest): Promise<{ text: string; code
     text: [
       `Updated Lupa ${SERVER_VERSION} → ${version}.`,
       "- The next lupa command restarts the background hub on the new version.",
-      "- If lupa then warns about the Figma plugin's version, close the plugin in Figma and run it again.",
+      "- In Figma, close the Lupa plugin and run it again to load its new version.",
     ].join("\n"),
   };
 }

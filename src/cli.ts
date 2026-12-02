@@ -18,7 +18,7 @@ import { parseArgs } from "node:util";
 import { Bridge, SERVER_VERSION } from "./bridge/hub";
 import { compareVersions, refreshUpdateInfo, setup, update, updateNotice } from "./install";
 import { FORMAT_LEGEND } from "./shared/legend";
-import { DEFAULT_PORT, MIN_PLUGIN_VERSION, PLUGIN_URL, PROTOCOL_VERSION, type PluginInfo } from "./shared/protocol";
+import { DEFAULT_PORT, type PluginInfo } from "./shared/protocol";
 import { checkBrowser } from "./tools/browser";
 import type { Visual } from "./tools/media";
 import { Lupa, type ComponentsMode } from "./tools/ops";
@@ -314,21 +314,15 @@ async function serve(port: number, idleMin: number, log: (m: string) => void): P
   await new Promise(() => {}); // until stopped
 }
 
-/**
- * Plugins this Lupa can't fully work with. The plugin and the CLI update separately (Figma updates
- * the published plugin), so only a plugin older than MIN_PLUGIN_VERSION or a protocol change counts.
- */
+/** Plugins whose code is from another Lupa version: Figma keeps running the old code until the plugin is restarted. */
 export function pluginWarnings(plugins: PluginInfo[]): string[] {
-  return plugins.flatMap((p) => {
-    if (p.protocol > PROTOCOL_VERSION) return [`the Lupa plugin in "${p.fileName}" is newer than lupa ${SERVER_VERSION}. Run lupa update.`];
-    if (p.protocol < PROTOCOL_VERSION || (p.pluginVersion && compareVersions(p.pluginVersion, MIN_PLUGIN_VERSION) < 0)) {
-      return [
-        `the Lupa plugin in "${p.fileName}" is version ${p.pluginVersion}, lupa ${SERVER_VERSION} needs ${MIN_PLUGIN_VERSION} or newer. ` +
-          `Close the plugin in Figma and run it again. If it stays old, install it from ${PLUGIN_URL}`,
-      ];
-    }
-    return [];
-  });
+  return plugins
+    .filter((p) => p.pluginVersion && p.pluginVersion !== SERVER_VERSION)
+    .map(
+      (p) =>
+        `the Lupa plugin in "${p.fileName}" is version ${p.pluginVersion}, lupa is ${SERVER_VERSION}. Close the plugin in Figma and run it again. ` +
+        "If it keeps the old version, Figma loads it from an old folder: run lupa setup and import the manifest it shows.",
+    );
 }
 
 export interface CliIO {

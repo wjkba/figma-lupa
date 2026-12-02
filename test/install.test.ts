@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { Bridge, SERVER_VERSION } from "../src/bridge/hub";
 import { pluginWarnings } from "../src/cli";
 import { compareVersions, linkSkill, refreshUpdateInfo, updateNotice } from "../src/install";
-import { MIN_PLUGIN_VERSION, PROTOCOL_VERSION, type PluginInfo } from "../src/shared/protocol";
+import type { PluginInfo } from "../src/shared/protocol";
 
 const tmp = (name: string) => mkdtempSync(path.join(tmpdir(), `lupa-${name}-`));
 
@@ -99,13 +99,10 @@ describe("update notice", () => {
 });
 
 describe("versions across processes", () => {
-  it("warns only about a plugin too old for this lupa, or one with another protocol", () => {
-    const plugin = { fileName: "App", pluginVersion: "0.1.0", protocol: PROTOCOL_VERSION } as PluginInfo;
-    expect(pluginWarnings([plugin])[0]).toContain(`"App" is version 0.1.0, lupa ${SERVER_VERSION} needs ${MIN_PLUGIN_VERSION} or newer`);
-    // The published plugin updates on its own schedule: an older release that is still compatible is fine.
-    expect(pluginWarnings([{ ...plugin, pluginVersion: MIN_PLUGIN_VERSION }])).toEqual([]);
-    expect(pluginWarnings([{ ...plugin, pluginVersion: "99.0.0" }])).toEqual([]);
-    expect(pluginWarnings([{ ...plugin, pluginVersion: "99.0.0", protocol: PROTOCOL_VERSION + 1 }])[0]).toContain("Run lupa update");
+  it("warns about a plugin running another version's code", () => {
+    const plugin = { fileName: "App", pluginVersion: "0.1.0" } as PluginInfo;
+    expect(pluginWarnings([plugin])[0]).toContain(`"App" is version 0.1.0, lupa is ${SERVER_VERSION}`);
+    expect(pluginWarnings([{ ...plugin, pluginVersion: SERVER_VERSION }])).toEqual([]);
   });
 
   it("a lupa serve hub tells peers its version and stops when asked", async () => {
