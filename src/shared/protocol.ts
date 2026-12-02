@@ -16,7 +16,7 @@ export const PROTOCOL_VERSION = 1;
  */
 export const MIN_PLUGIN_VERSION = "0.3.0";
 /** The plugin's page in Figma Community. */
-export const PLUGIN_URL = "https://www.figma.com/community/plugin/TODO";
+export const PLUGIN_URL = "https://www.figma.com/community/plugin/1709888391249634487";
 export const DEFAULT_PORT = 38451;
 
 /** What a connected plugin tells the hub about itself. */

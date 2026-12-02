@@ -22,7 +22,7 @@ Lupa itself is a command-line tool, and the plugin needs it:
 
 Docs and source: https://github.com/wjkba/figma-lupa
 
-**Tags:** developer handoff, code, ai, agents, design tokens, react, tailwind
+**Tags (up to 5):** developer handoff, design to code, ai, design tokens, react
 
 **Support contact:** https://github.com/wjkba/figma-lupa/issues
 

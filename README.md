@@ -104,7 +104,7 @@ lupa setup
 `lupa setup` does the rest and says what it did. You can run it again at any time.
 
 1. **The skill:** it links Lupa's skill into `~/.claude/skills` (or `$CLAUDE_CONFIG_DIR/skills`). The skill teaches Claude the commands and the output format. It loads only for Figma work, so Lupa costs no context in other sessions.
-2. **The plugin:** install [Lupa from Figma Community](https://www.figma.com/community/plugin/TODO) once. If your organisation blocks Community plugins, `lupa setup` prints the path of the plugin's manifest to import instead (*Plugins → Development → Import plugin from manifest…*).
+2. **The plugin:** install [Lupa from Figma Community](https://www.figma.com/community/plugin/1709888391249634487) once. If your organisation blocks Community plugins, `lupa setup` prints the path of the plugin's manifest to import instead (*Plugins → Development → Import plugin from manifest…*).
 3. **Browser for `compare --url`:** it checks for one. Lupa looks for `LUPA_BROWSER`, then Playwright's browsers, then Google Chrome. If you have none, run `npx playwright install chromium`.
 
 **Optional MCP server**, for clients without a shell: `claude mcp add --scope user lupa -- lupa mcp`.
