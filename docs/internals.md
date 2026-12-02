@@ -53,7 +53,7 @@ Figma (plugin sandbox)          plugin UI iframe        Lupa processes
   - A `lupa` command joins the running hub, or starts `lupa serve` in the background first.
   - An MCP server becomes the hub itself when none is running.
   - If the hub exits, a peer MCP server takes over and the plugin reconnects.
-  - Each side reports its version when it connects. A command from a newer Lupa stops a `lupa serve` hub from an older one and starts its own, so an update takes effect without waiting for the old hub to idle out. A hub that an MCP server runs is left alone. A plugin on another version is named in a warning, since Figma keeps running its old code until it is restarted.
+  - Each side reports its version when it connects. A command from a newer Lupa stops a `lupa serve` hub from an older one and starts its own, so an update takes effect without waiting for the old hub to idle out. A hub that an MCP server runs is left alone. The plugin is published in Figma Community and Figma updates it on its own schedule, so the plugin and the CLI are released separately. A plugin older than `MIN_PLUGIN_VERSION` (`src/shared/protocol.ts`) or on another protocol is named in a warning. Raise that constant when the CLI starts to rely on something a plugin release added, and keep the CLI working with older plugins otherwise (a method an old plugin lacks fails with "Unknown method").
 - **Security.**
   - The socket listens on loopback only.
   - Connections that send an `Origin` must come from Figma (`null` or `*.figma.com`) and may only act as the plugin. Connections without one (Node) may only act as peers. A web page you visit cannot drive Lupa.
@@ -85,5 +85,9 @@ The tests run the real plugin extractor against an in-memory fake of the Figma P
 - hub/peer failover and origin checks;
 - every CLI command through a fake plugin connection, including `compare --url` in headless Chromium when a browser is available;
 - end-to-end MCP calls.
+
+### Publishing the plugin
+
+The plugin is published in Figma Community, separately from the npm package. After `npm run build`, in Figma: *Plugins → Development → Manage plugins in development*, then *Publish* on Lupa. `plugin/community/` holds the icon, the cover (`cover.png`, rendered from `cover.html`) and the listing text. Publish a new plugin version only when the plugin code changed, and raise `MIN_PLUGIN_VERSION` when the CLI needs it.
 
 If the plugin import fails on an older Figma version, remove `"dev"` from `editorType` and the `capabilities` line in `plugin/manifest.json`.

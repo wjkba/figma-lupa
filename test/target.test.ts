@@ -5,16 +5,16 @@ import { normalizeId, parseTarget } from "../src/tools/target";
 
 describe("targets", () => {
   it("parses design, file, proto and branch URLs", () => {
-    expect(parseTarget("https://www.figma.com/design/AbC123/My-File?node-id=12-34&t=x")).toEqual({ ids: ["12:34"], fileKey: "AbC123" });
-    expect(parseTarget("https://figma.com/file/KEY/Name?node-id=1%3A2")).toEqual({ ids: ["1:2"], fileKey: "KEY" });
-    expect(parseTarget("https://www.figma.com/design/KEY/branch/BRANCH/Name?node-id=5-6")).toEqual({ ids: ["5:6"], fileKey: "BRANCH" });
-    expect(parseTarget("https://www.figma.com/proto/KEY/Name?node-id=7-8&starting-point-node-id=7%3A8")).toEqual({ ids: ["7:8"], fileKey: "KEY" });
-    expect(parseTarget("https://www.figma.com/design/KEY/Name")).toEqual({ ids: [], fileKey: "KEY" });
+    expect(parseTarget("https://www.figma.com/design/AbC123/My-File?node-id=12-34&t=x")).toEqual({ ids: ["12:34"], fileKey: "AbC123", fileName: "My-File" });
+    expect(parseTarget("https://figma.com/file/KEY/Name?node-id=1%3A2")).toEqual({ ids: ["1:2"], fileKey: "KEY", fileName: "Name" });
+    expect(parseTarget("https://www.figma.com/design/KEY/branch/BRANCH/Name?node-id=5-6")).toEqual({ ids: ["5:6"], fileKey: "BRANCH", fileName: "Name" });
+    expect(parseTarget("https://www.figma.com/proto/KEY/Name?node-id=7-8&starting-point-node-id=7%3A8")).toEqual({ ids: ["7:8"], fileKey: "KEY", fileName: "Name" });
+    expect(parseTarget("https://www.figma.com/design/KEY/Name")).toEqual({ ids: [], fileKey: "KEY", fileName: "Name" });
   });
 
   it("parses several links into one target", () => {
     const a = "https://www.figma.com/design/KEY/Name?node-id=1-2&t=x";
-    expect(parseTarget(`${a} https://www.figma.com/design/KEY/Name?node-id=3-4 5:6`)).toEqual({ ids: ["1:2", "3:4", "5:6"], fileKey: "KEY" });
+    expect(parseTarget(`${a} https://www.figma.com/design/KEY/Name?node-id=3-4 5:6`)).toEqual({ ids: ["1:2", "3:4", "5:6"], fileKey: "KEY", fileName: "Name" });
     expect(() => parseTarget(`${a} https://www.figma.com/design/OTHER/Name?node-id=3-4`)).toThrow(/different Figma files/);
   });
 

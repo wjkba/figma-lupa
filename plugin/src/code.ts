@@ -25,7 +25,7 @@ declare const PLUGIN_VERSION: string;
 // traversal of component-heavy files dramatically faster.
 figma.skipInvisibleInstanceChildren = true;
 
-figma.showUI(__html__, { width: 280, height: 148, themeColors: true, title: "Lupa" });
+figma.showUI(__html__, { width: 300, height: 160, themeColors: true, title: "Lupa" });
 
 function selection(): SelectionItem[] {
   return figma.currentPage.selection.slice(0, 25).map((n) => ({
@@ -35,14 +35,6 @@ function selection(): SelectionItem[] {
     w: Math.round("width" in n ? n.width : 0),
     h: Math.round("height" in n ? n.height : 0),
   }));
-}
-
-function fileKey(): string | undefined {
-  try {
-    return figma.fileKey ?? undefined;
-  } catch {
-    return undefined;
-  }
 }
 
 function state() {
@@ -60,7 +52,6 @@ function hello() {
     role: "plugin",
     protocol: PROTOCOL_VERSION,
     pluginVersion: PLUGIN_VERSION,
-    fileKey: fileKey(),
     editorType: figma.editorType,
     ...state(),
   };
@@ -68,6 +59,11 @@ function hello() {
 
 const handlers: Record<string, (params: any) => Promise<unknown>> = {
   ping: async () => ({ ok: true }),
+  has: async (p: { ids: string[] }) => {
+    const ids: string[] = [];
+    for (const id of p.ids) if (await figma.getNodeByIdAsync(id)) ids.push(id);
+    return { ids };
+  },
   snapshot: handleSnapshot,
   outline: handleOutline,
   find: handleFind,
@@ -84,7 +80,7 @@ figma.ui.onmessage = async (msg: { type?: string; id?: string; method?: string; 
     return;
   }
   if (msg.type === "resize" && typeof msg.height === "number") {
-    figma.ui.resize(280, Math.max(96, Math.min(400, Math.round(msg.height))));
+    figma.ui.resize(300, Math.max(96, Math.min(480, Math.round(msg.height))));
     return;
   }
   if (msg.type === "req" && msg.id && msg.method) {

@@ -3,60 +3,206 @@
 <head>
 <meta charset="utf-8" />
 <style>
-  :root { color-scheme: light dark; }
+  :root {
+    color-scheme: light dark;
+    --bg: var(--figma-color-bg, #fff);
+    --bg-2: var(--figma-color-bg-secondary, #f5f5f5);
+    --text: var(--figma-color-text, #1e1e1e);
+    --text-2: var(--figma-color-text-secondary, #6b6b6b);
+    --border: var(--figma-color-border, #e6e6e6);
+    --ok: var(--figma-color-text-success, #14ae5c);
+    --ok-bg: var(--figma-color-bg-success-tertiary, #14ae5c1f);
+    --wait: var(--figma-color-text-warning, #b86200);
+    --wait-bg: var(--figma-color-bg-warning-tertiary, #ffc4701f);
+    --brand: var(--figma-color-text-brand, #0d99ff);
+  }
   * { box-sizing: border-box; }
   body {
-    margin: 0; padding: 12px 14px;
-    font: 12px/16px Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
-    color: var(--figma-color-text, #111);
-    background: var(--figma-color-bg, #fff);
+    margin: 0;
+    font: 11px/16px Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+    color: var(--text); background: var(--bg);
   }
-  .row { display: flex; align-items: center; gap: 8px; }
-  .dot { width: 8px; height: 8px; border-radius: 50%; background: #f5a623; flex: none; }
-  .dot.ok { background: #14ae5c; }
-  .dot.bad { background: #f24822; }
-  .title { font-weight: 600; }
-  .muted { color: var(--figma-color-text-secondary, #6b6b6b); margin-top: 6px; overflow-wrap: anywhere; }
-  .sel { margin-top: 8px; padding: 6px 8px; border-radius: 6px; background: var(--figma-color-bg-secondary, #f5f5f5); }
-  .sel b { font-weight: 600; }
-  code { font: 11px/14px ui-monospace, SFMono-Regular, Menlo, monospace; }
+  #app { padding: 12px; display: flex; flex-direction: column; gap: 12px; }
+  [hidden] { display: none !important; }
+  .head { display: flex; align-items: center; gap: 8px; }
+  .head svg { width: 24px; height: 24px; flex: none; }
+  .name { font-size: 13px; font-weight: 600; flex: 1; }
+  .pill { display: inline-flex; align-items: center; gap: 6px; padding: 2px 8px; border-radius: 999px; font-weight: 500; color: var(--wait); background: var(--wait-bg); }
+  .pill::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+  .pill.ok { color: var(--ok); background: var(--ok-bg); }
+  .pill:not(.ok)::before { animation: pulse 1.4s ease-in-out infinite; }
+  @keyframes pulse { 50% { opacity: 0.3; } }
+  h2 { margin: 0 0 4px; font-size: 12px; line-height: 16px; font-weight: 600; }
+  p { margin: 0; color: var(--text-2); }
+  ol { margin: 8px 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; counter-reset: step; }
+  ol li { display: flex; gap: 8px; counter-increment: step; color: var(--text-2); }
+  ol li::before { content: counter(step); flex: none; width: 16px; height: 16px; border-radius: 50%; background: var(--bg-2); color: var(--text); font-size: 10px; line-height: 16px; text-align: center; font-weight: 600; }
+  ol li > div { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+  .cmd { display: flex; align-items: center; gap: 6px; padding: 6px 6px 6px 8px; border-radius: 6px; background: var(--bg-2); }
+  code { flex: 1; min-width: 0; font: 10.5px/14px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--text); overflow-wrap: anywhere; }
+  button { font: inherit; font-weight: 500; color: var(--brand); background: none; border: 0; padding: 2px 4px; border-radius: 4px; cursor: pointer; flex: none; }
+  button:hover { background: var(--bg); }
+  .card { display: flex; align-items: center; gap: 10px; padding: 10px; border-radius: 8px; border: 1px solid var(--border); }
+  .card .ic { width: 28px; height: 28px; flex: none; border-radius: 6px; background: var(--bg-2); display: grid; place-items: center; color: var(--text-2); }
+  .card .ic svg { width: 14px; height: 14px; }
+  .card .txt { flex: 1; min-width: 0; }
+  .card b { display: block; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .card span { color: var(--text-2); }
+  .card.empty { border-style: dashed; color: var(--text-2); }
+  .card.empty b { color: var(--text); white-space: normal; }
+  .activity { display: flex; align-items: center; gap: 8px; color: var(--text-2); }
+  .spin { width: 12px; height: 12px; flex: none; border: 1.5px solid var(--border); border-top-color: var(--brand); border-radius: 50%; animation: spin 0.8s linear infinite; }
+  .done { width: 12px; height: 12px; flex: none; color: var(--ok); }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .foot { display: flex; align-items: center; gap: 6px; padding-top: 10px; border-top: 1px solid var(--border); color: var(--text-2); }
+  .foot svg { width: 12px; height: 12px; flex: none; }
 </style>
 </head>
 <body>
-  <div class="row"><span id="dot" class="dot"></span><span id="status" class="title">Starting…</span></div>
-  <div id="detail" class="muted"></div>
-  <div id="sel" class="sel" hidden></div>
+<div id="app">
+  <div class="head">
+    <svg viewBox="0 0 128 128" aria-hidden="true">
+      <rect width="128" height="128" rx="28" fill="#1e1e1e"/>
+      <path d="M77 77 L99 99" stroke="#fff" stroke-width="13" stroke-linecap="round"/>
+      <circle cx="54" cy="54" r="28" fill="#2c2c2c"/>
+      <rect x="40" y="40" width="28" height="6" rx="2" fill="#f24e1e"/>
+      <rect x="40" y="50" width="12" height="11" rx="2" fill="#a259ff"/>
+      <rect x="56" y="50" width="12" height="11" rx="2" fill="#1abcfe"/>
+      <rect x="40" y="65" width="18" height="4" rx="2" fill="#0acf83"/>
+      <circle cx="54" cy="54" r="28" fill="none" stroke="#fff" stroke-width="8"/>
+    </svg>
+    <span class="name">Lupa</span>
+    <span id="pill" class="pill">Waiting</span>
+  </div>
+
+  <section id="setup">
+    <h2>Waiting for Lupa on this computer</h2>
+    <p>Lupa hands this design to your coding agent. It connects by itself when it runs.</p>
+    <ol>
+      <li><div>Install it once (Node 20+):
+        <div class="cmd"><code id="install">npm install -g figma-lupa &amp;&amp; lupa setup</code><button data-copy="install">Copy</button></div>
+      </div></li>
+      <li><div>Select a frame here and ask your agent to implement it.</div></li>
+    </ol>
+  </section>
+
+  <section id="ready" hidden>
+    <div id="sel" class="card empty"></div>
+  </section>
+
+  <div id="activity" class="activity" hidden></div>
+
+  <div class="foot">
+    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="3" y="7" width="10" height="7" rx="1.5"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/></svg>
+    <span id="foot">Read-only · stays on this computer</span>
+  </div>
+</div>
 <script>
   // Must match DEFAULT_PORT in src/shared/protocol.ts and the manifest's allowedDomains.
   var PORT = 38451;
   var ws = null, hello = null, connected = false, retryMs = 500, retryTimer = null;
+  var pending = {}, doneTimer = null;
+
+  var ICONS = {
+    FRAME: '<path d="M5 2v12M11 2v12M2 5h12M2 11h12"/>',
+    COMPONENT: '<path d="M8 1.5 10.5 4 8 6.5 5.5 4zM8 9.5l2.5 2.5L8 14.5 5.5 12zM4 5.5 6.5 8 4 10.5 1.5 8zM12 5.5 14.5 8 12 10.5 9.5 8z"/>',
+    INSTANCE: '<path d="M8 2 14 8 8 14 2 8z"/>',
+    TEXT: '<path d="M3 3h10M8 3v10"/>',
+    SECTION: '<rect x="2" y="3" width="12" height="10" rx="1.5"/><path d="M2 6h6"/>',
+    OTHER: '<rect x="3" y="3" width="10" height="10" rx="1.5"/>',
+    EMPTY: '<path d="M3 2.5 12.5 8 8.2 9 6 13z"/>',
+  };
+  ICONS.COMPONENT_SET = ICONS.COMPONENT;
+  var LABELS = {
+    snapshot: "Reading the design…",
+    export: "Exporting icons and images…",
+    imageBytes: "Exporting images…",
+    outline: "Listing pages and frames…",
+    find: "Searching layers…",
+    tokens: "Reading variables and styles…",
+    css: "Reading Dev Mode CSS…",
+  };
 
   function $(id) { return document.getElementById(id); }
   function post(msg) { parent.postMessage({ pluginMessage: msg }, "*"); }
+  function icon(type) {
+    return '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round">' + (ICONS[type] || ICONS.OTHER) + "</svg>";
+  }
 
   function render(state) {
-    var dot = $("dot");
-    dot.className = "dot" + (connected ? " ok" : "");
-    $("status").textContent = connected ? "Connected to your agent" : "Waiting for Lupa…";
-    $("detail").textContent = connected
-      ? "Read-only. Keep this open while the agent reads the design."
-      : "Run any lupa command (or start an agent with the Lupa MCP server). Port " + PORT + ".";
+    $("pill").className = "pill" + (connected ? " ok" : "");
+    $("pill").textContent = connected ? "Connected" : "Waiting";
+    $("setup").hidden = connected;
+    $("ready").hidden = !connected;
+    $("foot").textContent = connected ? "Read-only · keep this window open" : "Read-only · stays on this computer";
     var sel = (state && state.selection) || [];
     var box = $("sel");
     if (sel.length === 0) {
-      box.hidden = false;
-      box.innerHTML = "Nothing selected — select a frame, then ask your agent to <b>implement the selection</b>.";
+      box.className = "card empty";
+      box.innerHTML = '<div class="ic">' + icon("EMPTY") + '</div><div class="txt"><b>Select a frame</b>then ask your agent to implement the selection, or give it the frame\'s link.</div>';
     } else {
-      box.hidden = false;
       var first = sel[0];
-      box.innerHTML = "<b>" + escapeHtml(first.name) + "</b> · " + first.type.toLowerCase() + " " + first.w + "×" + first.h +
-        " · <code>" + escapeHtml(first.id) + "</code>" + (sel.length > 1 ? " +" + (sel.length - 1) + " more" : "");
+      var kind = first.type.charAt(0) + first.type.slice(1).toLowerCase().replace("_", " ");
+      box.className = "card";
+      box.innerHTML = '<div class="ic">' + icon(first.type) + '</div><div class="txt"><b>' + escapeHtml(first.name) + "</b><span>" +
+        escapeHtml(kind) + " · " + first.w + "×" + first.h + (sel.length > 1 ? " · +" + (sel.length - 1) + " more" : "") +
+        '</span></div><button data-copy-text="' + escapeHtml(first.id) + '" title="Copy the node id">' + escapeHtml(first.id) + "</button>";
     }
-    post({ type: "resize", height: document.body.scrollHeight + 4 });
+    resize();
   }
+
+  // The content's own height: body.scrollHeight never drops below the window's, so the window could only grow.
+  function resize() { post({ type: "resize", height: Math.ceil($("app").getBoundingClientRect().height) }); }
 
   function escapeHtml(s) {
     return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; });
+  }
+
+  // The plugin iframe has no Clipboard API; a selected textarea and execCommand work.
+  function copy(text, button) {
+    var t = document.createElement("textarea");
+    t.value = text;
+    document.body.appendChild(t);
+    t.select();
+    try { document.execCommand("copy"); } catch (e) { /* nothing to do */ }
+    document.body.removeChild(t);
+    var was = button.textContent;
+    button.textContent = "Copied";
+    setTimeout(function () { button.textContent = was; }, 1200);
+  }
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest && e.target.closest("button");
+    if (!b) return;
+    if (b.dataset.copy) copy($(b.dataset.copy).textContent, b);
+    else if (b.dataset.copyText) copy(b.dataset.copyText, b);
+  });
+
+  // What the agent is doing right now, from the requests passing through.
+  function showActivity() {
+    var ids = Object.keys(pending);
+    var box = $("activity");
+    if (ids.length) {
+      clearTimeout(doneTimer);
+      box.hidden = false;
+      box.innerHTML = '<span class="spin"></span>' + escapeHtml(pending[ids[ids.length - 1]]);
+    } else if (!box.hidden) {
+      box.innerHTML = '<svg class="done" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><path d="m3 8.5 3 3 7-7"/></svg>Sent to your agent';
+      clearTimeout(doneTimer);
+      doneTimer = setTimeout(function () { box.hidden = true; resize(); }, 2500);
+    }
+    resize();
+  }
+  function started(msg) {
+    var label = LABELS[msg.method];
+    if (msg.method === "export" && msg.params && msg.params.format === "PNG") label = "Rendering a screenshot…";
+    if (!label) return;
+    pending[msg.id] = label;
+    showActivity();
+  }
+  function finished(id) {
+    if (!(id in pending)) return;
+    delete pending[id];
+    showActivity();
   }
 
   function send(obj) {
@@ -79,12 +225,14 @@
       if (msg.t === "welcome") {
         connected = true; retryMs = 500; render(hello);
       } else if (msg.t === "req") {
+        started(msg);
         post({ type: "req", id: msg.id, method: msg.method, params: msg.params });
       }
     };
     ws.onclose = function () {
       var was = connected;
       connected = false; ws = null;
+      pending = {}; $("activity").hidden = true;
       if (was) render(hello);
       scheduleReconnect();
     };
@@ -101,6 +249,7 @@
       render(hello);
       send({ t: "state", pageId: msg.state.pageId, pageName: msg.state.pageName, fileName: msg.state.fileName, selection: msg.state.selection });
     } else if (msg.type === "res") {
+      finished(msg.id);
       send({ t: "res", id: msg.id, ok: msg.ok, result: msg.result, error: msg.error });
     }
   };

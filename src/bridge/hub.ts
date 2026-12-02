@@ -178,7 +178,7 @@ export class Bridge {
     const list = this.list();
     if (!list.length) {
       throw new Error(
-        "No Figma file is connected. Open the file in Figma (desktop app or browser) and run Plugins → Development → Lupa; keep its window open.",
+        "No Figma file is connected. Open the file in Figma (desktop app or browser) and run the Lupa plugin from the Plugins menu; keep its window open. Not installed yet? lupa setup shows where to get it.",
       );
     }
     if (!target) return list[0]!;

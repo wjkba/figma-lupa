@@ -6,11 +6,12 @@
 
 import type { Bridge } from "../bridge/hub";
 import { printedDefs, renderSnapshot } from "../model/render";
+import type { PluginInfo } from "../shared/protocol";
 import { renderUrl } from "./browser";
 import { formatMatches, formatOutline, formatStatus, formatTokens } from "./format";
 import { compare, exportAssets, fontFamilies, screenshot, writeAssets, type Visual } from "./media";
 import { projectHints, scanProject, withScanNote } from "./project";
-import { parseTarget } from "./target";
+import { parseTarget, type Target } from "./target";
 
 export type ComponentsMode = "auto" | "inline" | "names";
 
@@ -60,14 +61,7 @@ export class Lupa {
     const t = parseTarget(target);
     await this.connect();
     const list = this.bridge.list();
-    let fileRef = file;
-    if (!fileRef && t.fileKey) {
-      const byKey = list.find((p) => p.fileKey === t.fileKey);
-      if (byKey) fileRef = byKey.conn;
-      else if (list.some((p) => p.fileKey)) {
-        throw new Error(`The URL points at file ${t.fileKey}, which is not open with the Lupa plugin. Open that file in Figma and run the plugin there.`);
-      }
-    }
+    const fileRef = file ?? (t.fileKey && list.length ? await this.fileOf(t, list) : undefined);
     if (t.ids.length) return { ids: t.ids, file: fileRef };
     const plugin = this.bridge.pick(fileRef);
     if (!plugin.selection.length) {
@@ -76,6 +70,36 @@ export class Lupa {
       );
     }
     return { ids: plugin.selection.map((s) => s.id), file: plugin.conn };
+  }
+
+  /**
+   * The open file a link points into. Published plugins can't read their file's key, so files
+   * without one are narrowed by the file name in the link, then by which of them has the nodes.
+   */
+  private async fileOf(t: Target, list: PluginInfo[]): Promise<string> {
+    const byKey = list.find((p) => p.fileKey === t.fileKey);
+    if (byKey) return byKey.conn;
+    let candidates = list.filter((p) => !p.fileKey);
+    if (!candidates.length) {
+      throw new Error(`The URL points at file ${t.fileKey}, which is not open with the Lupa plugin. Open that file in Figma and run the plugin there.`);
+    }
+    if (candidates.length > 1 && t.fileName) {
+      const named = candidates.filter((p) => slug(p.fileName) === slug(t.fileName!));
+      if (named.length) candidates = named;
+    }
+    if (candidates.length > 1 && t.ids.length) {
+      const has = await Promise.all(candidates.map((p) => this.hasNodes(p.conn, t.ids)));
+      const holding = candidates.filter((_, i) => has[i]);
+      if (holding.length) candidates = holding;
+    }
+    return candidates[0]!.conn;
+  }
+
+  private hasNodes(conn: string, ids: string[]): Promise<boolean> {
+    return this.bridge.request("has", { ids }, conn, { timeoutMs: 3_000 }).then(
+      (r) => r.ids.length === ids.length,
+      () => false, // a plugin before 0.4 has no "has"
+    );
   }
 
   async status(): Promise<string> {
@@ -160,4 +184,9 @@ export class Lupa {
     }
     return compare(this.bridge, root, r.file, { image: image!, threshold: o.threshold, saveDiff: o.saveDiff, note });
   }
+}
+
+/** A file name as letters and digits only, so a link's "My-File" matches "My File". */
+function slug(name: string): string {
+  return name.normalize("NFKD").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
 }

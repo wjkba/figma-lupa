@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { WebSocket } from "ws";
 import { allowedOrigin, Bridge } from "../src/bridge/hub";
+import { Lupa } from "../src/tools/ops";
 import { connectFakePlugin } from "./fake-plugin";
 import { productCard } from "./scenes";
 
@@ -91,11 +92,30 @@ describe("hub and peers", () => {
     expect(() => hub.pick("nope")).toThrow(/No connected Figma file matches/);
   });
 
+  it("finds the file a link points into when plugins can't see their file keys", async () => {
+    const p = port();
+    const hub = bridge(p);
+    await hub.start();
+    const a = productCard();
+    const b = productCard();
+    b.f.node({ type: "FRAME", name: "Only in B", id: "900:1" } as any);
+    const pa = await connectFakePlugin({ port: p, file: a.f, fileName: "App" });
+    const pb = await connectFakePlugin({ port: p, file: b.f, fileName: "Marketing site" });
+    open.push({ close: () => pa.close() }, { close: () => pb.close() });
+    const lupa = new Lupa(hub);
+    const fileOf = async (url: string) => hub.pick((await lupa.resolve(url, undefined)).file).fileName;
+    // The file name in the link decides, though both files have the node.
+    expect(await fileOf("https://www.figma.com/design/KEY/App?node-id=1-1")).toBe("App");
+    expect(await fileOf("https://www.figma.com/design/KEY/Marketing-site?node-id=1-1")).toBe("Marketing site");
+    // A renamed file: the one that has the node.
+    expect(await fileOf("https://www.figma.com/design/KEY/Old-name?node-id=900-1")).toBe("Marketing site");
+  });
+
   it("explains how to connect when no plugin is running", async () => {
     const p = port();
     const hub = bridge(p);
     await hub.start();
-    await expect(hub.request("ping", {})).rejects.toThrow(/Plugins → Development → Lupa/);
+    await expect(hub.request("ping", {})).rejects.toThrow(/run the Lupa plugin from the Plugins menu/);
   });
 });
 

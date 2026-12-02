@@ -89,6 +89,8 @@ async function handle(o: FakePluginOptions, method: string, params: any): Promis
   switch (method) {
     case "ping":
       return { ok: true };
+    case "has":
+      return { ids: params.ids.filter((id: string) => f.nodes.has(id)) };
     case "snapshot": {
       const roots = params.ids.map((id: string) => f.nodes.get(id)).filter(Boolean);
       const snap = await snapshot(f.api, roots, params, { fileName: o.fileName, pageName: "Home" });

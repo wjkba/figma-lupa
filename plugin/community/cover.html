@@ -1,0 +1,51 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8" />
+<!-- Source of cover.png (1920×960) for the plugin's Figma Community page. -->
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  body { width: 1920px; height: 960px; background: #141414; color: #fff; font-family: Inter, "Adwaita Sans", system-ui, sans-serif; display: flex; align-items: center; gap: 96px; padding: 0 120px; overflow: hidden; }
+  .left { flex: none; width: 640px; display: flex; flex-direction: column; gap: 40px; }
+  .brand { display: flex; align-items: center; gap: 28px; }
+  .brand img { width: 120px; height: 120px; }
+  h1 { font-size: 104px; font-weight: 700; letter-spacing: -0.03em; }
+  .tag { font-size: 44px; line-height: 58px; font-weight: 500; color: #e6e6e6; letter-spacing: -0.01em; }
+  .tag b { color: #fff; font-weight: 700; }
+  .tag span { display: block; white-space: nowrap; }
+  .install { font: 30px/40px "BlexMono Nerd Font", "Adwaita Mono", monospace; color: #0acf83; background: #1f1f1f; border: 2px solid #2c2c2c; border-radius: 16px; padding: 20px 28px; align-self: flex-start; }
+  .term { flex: 1; min-width: 0; background: #1e1e1e; border: 2px solid #2c2c2c; border-radius: 24px; overflow: hidden; box-shadow: 0 40px 120px #00000080; }
+  .bar { height: 56px; display: flex; align-items: center; gap: 12px; padding: 0 24px; border-bottom: 2px solid #2c2c2c; }
+  .bar i { width: 16px; height: 16px; border-radius: 50%; background: #3a3a3a; }
+  pre { padding: 28px 32px; font: 22px/36px "BlexMono Nerd Font", "Adwaita Mono", monospace; color: #cfcfcf; white-space: pre; }
+  .p { color: #0acf83; } .c { color: #1abcfe; } .k { color: #a259ff; } .s { color: #f5a524; } .m { color: #7a7a7a; }
+</style>
+</head>
+<body>
+  <div class="left">
+    <div class="brand"><img src="../../docs/lupa.svg" alt="" /><h1>Lupa</h1></div>
+    <!-- Broken by hand into whole phrases: no widow, the bold phrase on one line. -->
+    <p class="tag"><span>Your coding agent reads</span> <span>the Figma design and</span> <span><b>builds it faithfully</b> with</span> <span>your project's own tokens,</span> <span>components and icons.</span></p>
+    <p class="install">npm install -g figma-lupa</p>
+  </div>
+  <div class="term">
+    <div class="bar"><i></i><i></i><i></i></div>
+<pre><span class="p">$</span> lupa design <span class="s">"figma.com/design/…"</span> -d src/assets
+<span class="m">## tokens</span>
+  <span class="k">$color/brand/500</span> = #4f46e5 <span class="c">→ var(--brand-500)</span>
+  <span class="k">$Heading/H3</span> = Inter 600 20/28 <span class="c">→ .t-heading-3</span>
+
+<span class="m">## design</span>
+frame <span class="s">"Product card"</span> 360×640 col; gap:16; p:24
+  img <span class="s">"Hero"</span> 312×180 w:fill; src:src/assets/hero.jpg
+  text <span class="s">"Title"</span> w:fill; font:<span class="k">$Heading/H3</span>
+  frame <span class="s">"Rating"</span> row; gap:4
+    svg <span class="s">"Star"</span> 16×16 src:<span class="c">&lt;Star /&gt; from lucide-react</span>
+  instance Button{Variant=Primary}
+    <span class="m">// project has: </span><span class="c">&lt;Button variant="default*|outline"&gt;</span>
+
+<span class="p">$</span> lupa compare --url localhost:3000 --selector .card
+mismatch 0.4% · differing regions named by Figma layer</pre>
+  </div>
+</body>
+</html>

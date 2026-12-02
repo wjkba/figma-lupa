@@ -8,7 +8,7 @@ description: Implement a Figma frame or component faithfully in code with the `l
 `lupa` reads the live Figma file through the Lupa plugin, and it is read-only. If the first command fails:
 
 - **"command not found":** ask the user to install Lupa with `npm install -g figma-lupa && lupa setup`.
-- **No file connected:** ask the user to open the file in Figma, run *Plugins → Development → Lupa*, and keep the plugin window open.
+- **No file connected:** ask the user to open the file in Figma, run the Lupa plugin from the *Plugins* menu, and keep the plugin window open. `lupa setup` shows where to install the plugin if they don't have it.
 - **A line starting with `lupa:`** (a newer Lupa, or a plugin on another version): pass it on to the user when you report back. Don't update Lupa yourself.
 
 The target is a Figma URL (in quotes, because it contains `&`), node ids like `12:34`, or nothing for the current selection. When a session also has the Lupa MCP tools (`get_design`, …), they take the same options.
