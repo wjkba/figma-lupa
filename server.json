@@ -1,0 +1,27 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.wjkba/figma-lupa",
+  "title": "Lupa",
+  "description": "Read-only Figma for coding agents: exact layout, tokens mapped to your CSS, assets and a pixel diff.",
+  "repository": {
+    "url": "https://github.com/wjkba/figma-lupa",
+    "source": "github"
+  },
+  "version": "0.3.3",
+  "packages": [
+    {
+      "registryType": "npm",
+      "identifier": "figma-lupa",
+      "version": "0.3.3",
+      "transport": {
+        "type": "stdio"
+      },
+      "packageArguments": [
+        {
+          "type": "positional",
+          "value": "mcp"
+        }
+      ]
+    }
+  ]
+}

@@ -1,6 +1,7 @@
 {
   "name": "figma-lupa",
   "version": "0.3.2",
+  "mcpName": "io.github.wjkba/figma-lupa",
   "description": "Read-only Figma CLI, MCP server and plugin for pixel-faithful design-to-code with a small context footprint.",
   "type": "module",
   "license": "GPL-3.0-or-later",
