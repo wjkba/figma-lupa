@@ -107,7 +107,7 @@ lupa setup
 2. **The plugin:** it prints the path of the plugin's manifest. Import it once: in any Figma file, *Plugins → Development → Import plugin from manifest…*.
 3. **Browser for `compare --url`:** it checks for one. Lupa looks for `LUPA_BROWSER`, then Playwright's browsers, then Google Chrome. If you have none, run `npx playwright install chromium`.
 
-**Optional MCP server**, for clients without a shell: `claude mcp add --scope user lupa -- lupa mcp`.
+**Optional MCP server**, for clients without a shell: `claude mcp add --scope user lupa -- lupa mcp`. It is also listed in the [MCP Registry](https://registry.modelcontextprotocol.io/v0/servers?search=io.github.wjkba/figma-lupa) and on [Glama](https://glama.ai/mcp/servers/wjkba/figma-lupa), where you can browse its tools.
 
 ## Updating
 
