@@ -16,7 +16,7 @@ export interface PluginInfo {
   /** Hub-assigned connection id. */
   conn: string;
   fileName: string;
-  /** Only plugins up to 0.3 send it. */
+  /** Only plugins up to 0.3.1 send it. */
   fileKey?: string;
   pageId: string;
   pageName: string;
@@ -167,7 +167,7 @@ export interface TokensResult {
 
 export interface MethodMap {
   ping: { params: Record<string, never>; result: { ok: true } };
-  /** Which of these node ids exist in the plugin's file (plugin 0.4+). */
+  /** Which of these node ids exist in the plugin's file (plugin 0.3.2+). */
   has: { params: { ids: string[] }; result: { ids: string[] } };
   snapshot: { params: SnapshotParams; result: RawSnapshot };
   outline: { params: OutlineParams; result: OutlineResult };

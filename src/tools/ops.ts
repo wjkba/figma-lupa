@@ -73,7 +73,7 @@ export class Lupa {
   }
 
   /**
-   * The open file a link points into. Published plugins can't read their file's key, so files
+   * The open file a link points into. Plugins from 0.3.2 on don't send their file's key, so files
    * without one are narrowed by the file name in the link, then by which of them has the nodes.
    */
   private async fileOf(t: Target, list: PluginInfo[]): Promise<string> {
@@ -98,7 +98,7 @@ export class Lupa {
   private hasNodes(conn: string, ids: string[]): Promise<boolean> {
     return this.bridge.request("has", { ids }, conn, { timeoutMs: 3_000 }).then(
       (r) => r.ids.length === ids.length,
-      () => false, // a plugin before 0.4 has no "has"
+      () => false, // a plugin before 0.3.2 has no "has"
     );
   }
 
