@@ -16,19 +16,20 @@ description: Implement a Figma frame or component faithfully in code with the `l
 1. Run `lupa format` and read it before the first `lupa design`. It is the legend for the layer tree (sizing, `→`, `src:`, `+N more`, `//` lines), and `lupa design` doesn't repeat it.
 2. From the project's root, run `lupa design [target] -d <the project's asset folder> --screenshot` and read the whole output before writing code.
    - When the task names several frames or components (a screen and its component set, say), pass every link in this one call. Components and tokens they share are then printed once.
-   - `-d` writes the icons and images the project doesn't have yet. Use each layer's `src:` path; you don't need to open the files. Add `--current-color` for monochrome icons that should inherit the text colour. If the project keeps its icons as components rather than files, point `-d` at a scratch folder outside the project and turn the icons you need into components, so no unused SVG files are left behind.
+   - `-d` writes the icons the project doesn't have yet as SVG, and the images as their original files. Use each layer's `src:` path; you don't need to open the files. Add `--current-color` for monochrome icons that should inherit the text colour, and follow the project's icon conventions (sprite, components). If the project keeps its icons as components rather than files, point `-d` at a scratch folder outside the project and turn the icons you need into components, so no unused SVG files are left behind.
    - Open the `image:` file under `## screenshot` to see the intent: hierarchy, alignment, what is decorative.
    - `--components names` gives a smaller output when the codebase already has most of the components.
-   - Before building a part marked `… +N layers not shown`, fetch it with `lupa design <id> -d <same folder>`.
+   - Before building a part marked `… +N layers not shown`, do what the marker says: `lupa design <id> -d <same folder>`, or a bigger `--budget` when the target itself was cut.
 3. Look up what has no `→` in the project's theme object (styled-components, MUI, Chakra…) or tokens file, which Lupa doesn't read.
 
 ## 2. Build
 
-- **Components:** where the design says `// project has:`, use that component and map the Figma variants onto its props. Build any other repeated component once.
+- **Components:** use the ones the codebase already has and map the Figma variants onto their props. `// project has:` marks those Lupa matched by name. Build any other repeated component once.
 - **Icons:** use the project's or library's icon named in `src:` as written, with the layer's size and colour.
 - **Colours:** for every colour, `$token` or raw, use the project token after `→`, or else one with the same name or the same value (compare across hex/rgb notation; `$token@0.5` is that token at 50% opacity, e.g. `bg-primary/50`). Write a literal colour only when no token matches.
   - Same name, different value: use the project token and mention the difference in your summary.
   - Value merely close: keep the literal and list the near miss in your summary.
+- **Typography:** use the project's text style or utilities after `→`, and keep the exact line-height and letter-spacing.
 - **Layout:** on responsive containers, prefer the `fill`/`hug` behaviour over hard-coding the frame width.
 - **Notes:** follow `// note:` and `// on click → …`. They come from the designer.
 
@@ -40,4 +41,4 @@ description: Implement a Figma frame or component faithfully in code with the `l
 4. Search your changes for literal colours (`#`, `rgb(`, `hsl(`, arbitrary Tailwind values like `bg-[#…]`) and check each one against the **Colours** rule.
 5. When the design itself is unclear, `lupa css <id>` shows Figma's own Dev Mode CSS as a cross-check.
 
-`lupa help` lists every command and option. When the user names a screen but gives no link, find it with `lupa outline` (pages and top-level frames) or `lupa find <text>` (layer names; `--text` for text content). To bootstrap a theme, use `lupa tokens --format css`.
+`lupa help` lists every command and option. When the user names a screen but gives no link, find it with `lupa outline` (pages and top-level frames) or `lupa find <text>` (layer names; `--text` for text content). To bootstrap a theme, use `lupa tokens --format css`. To export the target layers themselves rather than the icons and images inside them, use `lupa assets --as svg|png`.
