@@ -1,7 +1,7 @@
 /**
  * The get_design output legend. Agents get it once: as MCP server
- * instructions, from `lupa format`, and inside the figma-implement skill
- * (a test keeps the skill in sync).
+ * instructions, or from `lupa format`, which the figma-implement skill
+ * tells them to run first.
  */
 export const FORMAT_LEGEND = `get_design format — one line per layer, children indented:
   <kind> ["name"] #id W×H props…   kinds: frame group section component set instance text svg img rect ellipse line

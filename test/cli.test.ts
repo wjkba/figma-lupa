@@ -39,12 +39,6 @@ describe("cli without Figma", () => {
     expect(b.code).toBe(2);
     expect(b.err).toMatch(/Unknown option '--colour'/);
   });
-
-  it("keeps the skill's legend in sync with the server's", async () => {
-    const skill = await readFile(path.join(__dirname, "../skills/figma-implement/SKILL.md"), "utf8");
-    const block = skill.slice(skill.indexOf("## Output format"));
-    expect(block).toBe(`## Output format\n\n\`\`\`\n${FORMAT_LEGEND}\n\`\`\`\n`);
-  });
 });
 
 describe("cli with Figma", () => {
