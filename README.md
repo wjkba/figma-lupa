@@ -103,7 +103,7 @@ lupa setup
 
 `lupa setup` does the rest and says what it did. You can run it again at any time.
 
-1. **The skill:** it links Lupa's skill into `~/.claude/skills` (or `$CLAUDE_CONFIG_DIR/skills`). The skill teaches Claude the commands and the output format. It loads only for Figma work, so Lupa costs no context in other sessions.
+1. **The skill:** it links Lupa's skill into `~/.claude/skills` (or `$CLAUDE_CONFIG_DIR/skills`). The skill teaches Claude the workflow and the commands. It loads only for Figma work, so Lupa costs no context in other sessions.
 2. **The plugin:** it prints the path of the plugin's manifest. Import it once: in any Figma file, *Plugins → Development → Import plugin from manifest…*.
 3. **Browser for `compare --url`:** it checks for one. Lupa looks for `LUPA_BROWSER`, then Playwright's browsers, then Google Chrome. If you have none, run `npx playwright install chromium`.
 

@@ -32,7 +32,7 @@
 
 It skips hidden folders, dependencies, build output and the assets folder Lupa writes to. It doesn't run from the home folder or the filesystem root, and it stops after 30,000 entries or 2 s.
 
-The agent gets the short format legend once: from the skill, from `lupa format`, or as MCP server instructions. That keeps each output small.
+The agent gets the short format legend once: from `lupa format`, which the skill tells it to run first, or as MCP server instructions. That keeps each output small.
 
 ## Why a CLI first
 
